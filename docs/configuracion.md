@@ -6,7 +6,6 @@ Se hace una vez y en este orden.
 1. El repositorio `Libro-recetas` debe ser **público** para usar GitHub Pages gratis. No contiene recetas ni claves.
 2. En **Settings → Pages → Source**, elige **GitHub Actions**.
 3. En **Actions → Probar y publicar**, pulsa **Run workflow**. La dirección será `https://ivanrvr.github.io/Libro-recetas/`.
-4. En **Releases → Create a new release**, crea la etiqueta `v1.0.0`. El repositorio de datos la necesita.
 
 ## 2. Preparar el repositorio de datos
 1. En `Libro-recetas-datos`, comprueba que es **privado**.

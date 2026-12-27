@@ -33,8 +33,21 @@ def _jpg(imagen, lado, calidad):
     return salida.getvalue()
 
 
-def preparar(datos: bytes) -> tuple[bytes, bytes]:
-    """Devuelve (foto, miniatura), sin metadatos como la ubicación."""
+def _recortar(imagen, plato):
+    """Encuadre 4:5 alrededor del plato, con aire y sin ampliar más del doble."""
+    if not plato:
+        return imagen
+    w, h = imagen.size
+    ancho = max(plato["ancho"] / 100 * w * 1.12, plato["alto"] / 100 * h * 1.12 * 4 / 5, w * .5)
+    ancho = min(ancho, w, h * 4 / 5)
+    alto = ancho * 5 / 4
+    x = min(max((plato["x"] + plato["ancho"] / 2) / 100 * w - ancho / 2, 0), w - ancho)
+    y = min(max((plato["y"] + plato["alto"] / 2) / 100 * h - alto / 2, 0), h - alto)
+    return imagen.crop(tuple(round(v) for v in (x, y, x + ancho, y + alto)))
+
+
+def preparar(datos: bytes, plato: dict | None = None) -> tuple[bytes, bytes]:
+    """Devuelve (foto, miniatura), sin metadatos como la ubicación. La miniatura se centra en el plato."""
     if len(datos) > MAX_BYTES:
         raise EntradaInvalida("La foto pesa demasiado.")
     try:
@@ -47,4 +60,4 @@ def preparar(datos: bytes) -> tuple[bytes, bytes]:
         raise EntradaInvalida("La foto está dañada, incompleta o no es JPG, PNG o WebP.") from None
     if min(imagen.size) < LADO_MINIMO:
         raise EntradaInvalida(f"La foto es demasiado pequeña ({imagen.width}×{imagen.height}).")
-    return _jpg(imagen, LADO, 84), _jpg(imagen, LADO_MINI, 76)
+    return _jpg(imagen, LADO, 84), _jpg(_recortar(imagen, plato), LADO_MINI, 76)

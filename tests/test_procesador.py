@@ -228,3 +228,37 @@ def test_una_receta_ilegible_no_rompe_el_libro(tmp_path):
     procesar(tmp_path)
     assert [r["codigo"] for r in leer(tmp_path, "indice.json")["recetas"]] == ["Codigo_0002"]
     assert (tmp_path / "recetas/Codigo_0001.json").read_text() == "{roto"
+
+
+def test_cocina_etiquetas_y_plato(tmp_path):
+    poner(tmp_path, "entrada/Codigo_0001.json", receta(
+        cocina="Española", etiquetas=["Freidora de Aire", "freidora_de_aire", "navidad", "Queso"],
+        foto_plato={"x": .1, "y": .6, "ancho": .5, "alto": .9}))
+    poner(tmp_path, "entrada/Codigo_0002.json", receta("Codigo_0002", cocina="marciana", foto_plato={"x": 10, "y": "abajo"}))
+    assert procesar(tmp_path)["errores"] == 0
+    a, b = leer(tmp_path, "recetas/Codigo_0001.json"), leer(tmp_path, "recetas/Codigo_0002.json")
+    assert (a["cocina"], a["etiquetas"]) == ("espanola", ["freidora de aire", "Navidad", "queso"])
+    assert a["foto_plato"] == {"x": 10, "y": 60, "ancho": 50, "alto": 40}
+    assert (b["cocina"], b["foto_plato"]) == ("otra", None)
+    assert any("marciana" in d for d in b["dudas"])
+    assert {r["cocina"] for r in leer(tmp_path, "indice.json")["recetas"]} == {"espanola", "otra"}
+
+
+def test_la_miniatura_encuadra_el_plato_y_se_rehace_si_cambia(tmp_path):
+    imagen = Image.new("RGB", (900, 1600), "blue")
+    imagen.paste("red", (90, 1100, 700, 1500))
+    b = io.BytesIO()
+    imagen.save(b, "JPEG")
+    poner(tmp_path, "entrada/Codigo_0001.json", receta())
+    poner(tmp_path, "entrada/Codigo_0001.jpg", b.getvalue())
+    procesar(tmp_path)
+    mini = tmp_path / "fotos/mini/Codigo_0001.jpg"
+    grande = (tmp_path / "fotos/Codigo_0001.jpg").read_bytes()
+    azul = Image.open(mini).getpixel((5, 5))
+    assert azul[2] > 200 and Image.open(mini).size == (270, 480)
+    poner(tmp_path, "entrada/Codigo_0001.json", receta(foto_plato={"x": 10, "y": 69, "ancho": 68, "alto": 25}))
+    procesar(tmp_path)
+    m = Image.open(mini)
+    assert abs(m.width / m.height - .8) < .02
+    assert m.getpixel((m.width // 2, m.height // 2))[0] > 200
+    assert (tmp_path / "fotos/Codigo_0001.jpg").read_bytes() == grande

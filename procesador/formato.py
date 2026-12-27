@@ -9,6 +9,12 @@ ESQUEMA = 2
 CODIGO = re.compile(r"^[A-Za-z0-9_-]{5,40}$")
 TIPOS = ("entrante", "ensalada", "sopa", "pasta_arroz", "carne", "pescado",
          "verdura", "huevos", "postre", "desayuno", "picoteo", "salsa", "bebida", "otro")
+COCINAS = ("espanola", "italiana", "francesa", "mediterranea", "arabe", "mexicana", "latinoamericana",
+           "estadounidense", "japonesa", "china", "coreana", "tailandesa", "india", "otra")
+# Escritas como se muestran. Se admiten otras, pero estas son las que ofrece la app como filtro.
+ETIQUETAS = ("horno", "freidora de aire", "plancha", "una sola olla", "barbacoa", "sin cocinar",
+             "entre semana", "para invitados", "Navidad", "para llevar",
+             "ligera", "contundente", "picante", "alta en proteínas", "vegetariana", "vegana")
 TEMPORADAS = ("primavera", "verano", "otono", "invierno")
 
 

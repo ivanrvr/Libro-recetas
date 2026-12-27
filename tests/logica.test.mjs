@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aplicar, combinar, enLibro, escalar, filtrar, formatear, hoy, puntuar, sugerir, temporada } from "../app/js/logica.js";
+import { ETIQUETAS, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, puntuar, sugerir, temporada } from "../app/js/logica.js";
 
 const base = (codigo, mas = {}, mios) => combinar({
   codigo, titulo: `Plato ${codigo}`, autor: "x", raciones: null, minutos: null, tipo_plato: null, etiquetas: [],
@@ -63,4 +63,34 @@ test("penaliza lo cocinado hace poco y premia la temporada", () => {
   const verano = base("C", { estimado: { temporada: ["verano"] } }), invierno = base("D", { estimado: { temporada: ["invierno"] } });
   assert.ok(puntuar(verano, f).puntos > puntuar(invierno, f).puntos);
   assert.equal(puntuar(verano, f).motivo, "Va bien en verano");
+});
+
+test("filtra por cocina y etiquetas", () => {
+  const rs = [base("A", { cocina: "japonesa", etiquetas: ["ligera", "horno"] }), base("B", { cocina: "italiana", etiquetas: ["horno", "queso"] }),
+    base("C", {}, { ediciones: { etiquetas: ["de la abuela"], cocina: "espanola" } }), base("D", { cocina: "india", revisar: ["sin_foto"] })];
+  const ver = f => filtrar(rs, f).map(r => r.codigo).join("");
+  assert.equal(ver({ cocinas: ["japonesa", "italiana"] }), "AB");
+  assert.equal(ver({ etiquetas: ["horno", "ligera"] }), "A");
+  assert.equal(ver({ texto: "cocina japonesa" }), "A");
+  assert.equal(ver({ texto: "abuela" }), "C");
+  assert.deepEqual(filtrosDisponibles(rs), {
+    cocinas: [["espanola", "Española"], ["italiana", "Italiana"], ["japonesa", "Japonesa"]],
+    grupos: [["Cómo se hace", ["horno"]], ["Cómo es", ["ligera"]], ["Mis etiquetas", ["de la abuela"]]],
+  });
+});
+
+test("centra el plato sin salirse de la foto", () => {
+  const foto = { ancho: 900, alto: 1600 }, marco = { ancho: 390, alto: 470 };
+  assert.deepEqual(encuadre({ x: 25, y: 25, ancho: 50, alto: 50 }, foto, marco), [50, 50]);
+  assert.deepEqual(encuadre({ x: 0, y: 80, ancho: 50, alto: 20 }, foto, marco), [50, 100]);
+  assert.equal(encuadre(null, foto, marco), null);
+});
+
+test("las etiquetas son las mismas en la app, el procesador y Muse", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const leer = r => readFile(new URL(r, import.meta.url), "utf8");
+  const [py, muse] = [await leer("../procesador/formato.py"), await leer("../app/muse/formato.txt")];
+  const lista = Object.values(ETIQUETAS).flat();
+  assert.deepEqual([...py.match(/^ETIQUETAS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]), lista);
+  assert.ok(muse.includes(lista.join(", ")));
 });

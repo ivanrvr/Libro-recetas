@@ -41,7 +41,7 @@ node tests/pantalla.mjs                   # necesita Playwright; usa un GitHub s
 
 ## Publicar cambios
 - **App:** cada cambio en `main` pasa las pruebas y se publica en GitHub Pages. Si añades archivos a `app/`, inclúyelos en la lista de `app/sw.js` y sube el número de `CACHE`.
-- **Procesador:** el repositorio de datos usa una versión fija. Crea una versión nueva, por ejemplo `v1.1.0`, y cambia `VERSION` en su `procesar.yml`.
+- **Procesador:** el repositorio de datos usa una versión fija. Para actualizarlo, pon en `VERSION`, dentro de su `procesar.yml`, el identificador completo del commit que quieras usar (o una etiqueta como `v1.0.0`).
 - **Formato de receta:** añade una migración en `procesador/migraciones.py`, un esquema nuevo y una prueba. Antes de migrar, el flujo crea una etiqueta de Git para poder volver atrás.
 
 La tipografía es [Gabarito](app/fuentes/LICENCIA-gabarito.txt), con licencia SIL Open Font License.

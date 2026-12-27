@@ -1,6 +1,6 @@
 import { avisar, h, icono } from "./dom.js";
 import { abrirReceta, cambiar, estado, foto, ponerFoto } from "./datos.js";
-import { TIPOS, enLibro, escalar, filtrar, hoy, sugerir } from "./logica.js";
+import { COCINAS, ETIQUETAS, TIPOS, encuadre, enLibro, escalar, filtrar, filtrosDisponibles, hoy, normal, sugerir } from "./logica.js";
 
 export const MOTIVOS = {
   sin_foto: "Le falta la foto", foto_dudosa: "La foto quizá no muestra el plato", sin_ingredientes: "Sin ingredientes",
@@ -16,11 +16,18 @@ const alVer = new IntersectionObserver(es => es.forEach(e => {
 }), { rootMargin: "500px" });
 async function cargarFoto(marco) {
   const url = await foto(marco.dataset.codigo, marco.dataset.mini === "1").catch(() => null);
-  if (url) marco.replaceChildren(h("img", { src: url, alt: marco.dataset.alt, decoding: "async" }));
-  else marco.classList.add("vacia");
+  if (!url) return marco.classList.add("vacia");
+  const img = h("img", { src: url, alt: marco.dataset.alt, decoding: "async" });
+  // Las miniaturas ya vienen recortadas alrededor del plato.
+  if (marco.plato) img.addEventListener("load", () => {
+    const p = encuadre(marco.plato, { ancho: img.naturalWidth, alto: img.naturalHeight }, { ancho: marco.clientWidth, alto: marco.clientHeight });
+    img.style.objectPosition = `${p[0]}% ${p[1]}%`;
+  });
+  marco.replaceChildren(img);
 }
 function marcoFoto(r, mini = true) {
   const m = h("div.foto", { "data-codigo": r.codigo, "data-mini": mini ? 1 : 0, "data-alt": r.titulo });
+  m.plato = !mini && !r.mios.foto ? r.foto_plato : null;
   alVer.observe(m);
   return m;
 }
@@ -70,9 +77,11 @@ export function vistaHoy() {
 }
 
 /* ---------- Libro ---------- */
-const filtro = { texto: "", tipo: "", favoritas: false, archivadas: false };
+const filtro = { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [] };
+let panelAbierto = false;
 export function vistaLibro() {
-  const rejilla = h("div.rejilla"), cuenta = h("p.menor", { role: "status" }), opciones = h("div");
+  const rejilla = h("div.rejilla"), cuenta = h("p.menor", { role: "status" }), opciones = h("div"), panel = h("div.panel", { id: "filtros" });
+  const abrirPanel = h("button.filtrar", { type: "button", "aria-controls": "filtros", onclick: () => { panelAbierto = !panelAbierto; pintar(); } });
   const final = h("div.final");
   let lista = [], puestas = 0;
   const masFichas = () => {
@@ -85,7 +94,20 @@ export function vistaLibro() {
     puestas = 0;
     rejilla.replaceChildren();
     masFichas();
-    cuenta.textContent = lista.length === 1 ? "1 receta" : `${lista.length} recetas`;
+    const { cocinas, grupos } = filtrosDisponibles(estado.recetas), activos = filtro.cocinas.length + filtro.etiquetas.length;
+    const varios = (nombre, valores, k) => h("div", { role: "group", "aria-label": nombre }, h("h2", null, nombre), h("div.fichas", null, valores.map(([v, t]) =>
+      h("button", { type: "button", "aria-pressed": String(filtro[k].includes(v)), onclick: () => {
+        filtro[k] = filtro[k].includes(v) ? filtro[k].filter(x => x !== v) : [...filtro[k], v];
+        pintar();
+        [...panel.querySelectorAll("button")].find(b => b.textContent === t)?.focus({ preventScroll: true });
+      } }, t))));
+    abrirPanel.textContent = activos ? `Filtros (${activos})` : "Filtros";
+    abrirPanel.setAttribute("aria-expanded", String(panelAbierto));
+    abrirPanel.hidden = !activos && !cocinas.length && !grupos.length;
+    panel.hidden = !panelAbierto || abrirPanel.hidden;
+    panel.replaceChildren(...(cocinas.length ? [varios("Tipo de cocina", cocinas, "cocinas")] : []), ...grupos.map(([g, es]) => varios(g, es.map(e => [e, e]), "etiquetas")),
+      ...(activos ? [h("button.enlace", { type: "button", onclick: () => { filtro.cocinas = []; filtro.etiquetas = []; pintar(); } }, "Quitar filtros")] : []));
+    cuenta.textContent = !lista.length ? "Ninguna receta encaja. Prueba a quitar algún filtro." : lista.length === 1 ? "1 receta" : `${lista.length} recetas`;
     opciones.replaceChildren(fichasOpcion(
       [["", "Todas"], ["fav", "Favoritas"], ...tiposPresentes(), ...(estado.recetas.some(r => r.archivada) ? [["arch", "Archivadas"]] : [])],
       filtro.favoritas ? "fav" : filtro.archivadas ? "arch" : filtro.tipo,
@@ -95,9 +117,15 @@ export function vistaLibro() {
   if (!estado.recetas.length) return h("div", null, h("header.cabecera", null, h("h1", null, "Mi libro")), vacio());
   return h("div", null,
     h("header.cabecera", null, h("h1", null, "Mi libro"),
-      h("input", { id: "buscar", type: "search", placeholder: "Plato, ingrediente o autor", "aria-label": "Buscar", value: filtro.texto,
-        autocomplete: "off", enterkeyhint: "search", oninput: e => { filtro.texto = e.target.value; pintar(); } }), opciones),
+      h("div.buscador", null, h("input", { id: "buscar", type: "search", placeholder: "Plato, ingrediente…", "aria-label": "Buscar", value: filtro.texto,
+        autocomplete: "off", enterkeyhint: "search", oninput: e => { filtro.texto = e.target.value; pintar(); } }), abrirPanel), opciones, panel),
     h("section.cuerpo", null, cuenta, rejilla, final));
+}
+
+function verEnLibro(cambio) {
+  Object.assign(filtro, { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [] }, cambio);
+  panelAbierto = false;
+  location.hash = "#libro";
 }
 
 /* ---------- Por revisar ---------- */
@@ -174,6 +202,9 @@ export async function vistaReceta(codigo, repintar) {
     h("header", null, h("h1", null, r.titulo),
       h("p.datos", null, minutos(r), r.raciones && h("span.dato", null, icono("gente"), `${r.raciones_estimado ? "unas " : ""}${r.raciones} raciones`),
         r.tipo_plato && h("span.dato", null, TIPOS[r.tipo_plato])),
+      (r.cocina || r.etiquetas?.length > 0) && h("div.fichas", { role: "group", "aria-label": "Ver recetas parecidas" },
+        r.cocina && h("button", { type: "button", onclick: () => verEnLibro({ cocinas: [r.cocina] }) }, COCINAS[r.cocina] ?? r.cocina),
+        (r.etiquetas ?? []).map(e => h("button", { type: "button", onclick: () => verEnLibro({ etiquetas: [e] }) }, e))),
       h("div.acciones", null,
         h("button.boton", { type: "button", onclick: () => guardar({ cocinado: { id: crypto.randomUUID(), fecha: hoy() } }, "Apuntado en tu historial") }, "La he cocinado"),
         h("button.redondo", { type: "button", "aria-pressed": String(r.favorita), "aria-label": "Favorita", onclick: () => guardar({ cambios: { favorita: !r.favorita } }) }, icono("corazon")))),
@@ -232,12 +263,26 @@ export async function vistaEditar(codigo) {
   const nMinutos = h("input", { id: "e-minutos", inputmode: "numeric", value: r.minutos ?? "" });
   const tipo = h("select", { id: "e-tipo" }, h("option", { value: "" }, "Sin indicar"), Object.entries(TIPOS).map(([k, t]) => h("option", { value: k }, t)));
   tipo.value = r.tipo_plato ?? "";
+  const cocina = h("select", { id: "e-cocina" }, h("option", { value: "" }, "Sin indicar"), Object.entries(COCINAS).map(([k, t]) => h("option", { value: k }, t)));
+  cocina.value = r.cocina ?? "";
+  const conocidas = Object.values(ETIQUETAS).flat(), marcadas = new Set(r.etiquetas ?? []);
+  const fichas = h("div.fichas", { role: "group", "aria-label": "Etiquetas" }, conocidas.map(e => h("button", { type: "button", "aria-pressed": String(marcadas.has(e)), onclick: ev => {
+    marcadas[marcadas.has(e) ? "delete" : "add"](e);
+    ev.target.setAttribute("aria-pressed", String(marcadas.has(e)));
+  } }, e)));
+  const propias = h("input", { id: "e-propias", placeholder: "de la abuela, cumpleaños", autocapitalize: "none", value: [...marcadas].filter(e => !conocidas.includes(e)).join(", ") });
+  const leerEtiquetas = () => {
+    const mias = propias.value.split(",").map(t => t.trim().replace(/^#/, "")).filter(Boolean).map(t => conocidas.find(c => normal(c) === normal(t)) ?? t.toLowerCase());
+    const todas = new Set([...conocidas.filter(e => marcadas.has(e)), ...mias]);
+    // Conserva el orden original para no guardar un cambio que no existe.
+    return [...(r.etiquetas ?? []).filter(e => todas.has(e)), ...[...todas].filter(e => !r.etiquetas?.includes(e))];
+  };
   const pasos = h("textarea", { id: "e-pasos", rows: 12, value: r.pasos.join("\n\n") });
   const entero = c => /^\d{1,4}$/.test(c.value.trim()) && +c.value > 0 ? +c.value : null;
   async function guardar(e) {
     e.preventDefault();
     const nuevo = {
-      titulo: titulo.value.trim() || r.titulo, raciones: entero(nRaciones), minutos: entero(nMinutos), tipo_plato: tipo.value || null,
+      titulo: titulo.value.trim() || r.titulo, raciones: entero(nRaciones), minutos: entero(nMinutos), tipo_plato: tipo.value || null, cocina: cocina.value || null, etiquetas: leerEtiquetas(),
       ingredientes: [...filas.children].map(f => {
         const [c, u, n] = [...f.querySelectorAll("input")].map(x => x.value.trim());
         return { ...f.original, cantidad: /^\d+(\.\d+)?$/.test(c) ? +c : c || null, unidad: u || null, nombre: n };
@@ -252,6 +297,8 @@ export async function vistaEditar(codigo) {
   return h("form.editar", { onsubmit: guardar, novalidate: true }, volver(), h("h1", null, "Corregir receta"),
     campo("e-titulo", "Nombre", titulo),
     h("div.tres", null, campo("e-raciones", "Raciones", nRaciones), campo("e-minutos", "Minutos", nMinutos), campo("e-tipo", "Tipo", tipo)),
+    campo("e-cocina", "Tipo de cocina", cocina),
+    h("h2", null, "Etiquetas"), fichas, campo("e-propias", "Las mías, separadas por comas", propias),
     h("h2", null, "Ingredientes"), filas,
     h("button.boton.suave", { type: "button", onclick: () => { filas.append(fila()); filas.lastChild.querySelector("input").focus(); } }, "Añadir ingrediente"),
     campo("e-pasos", "Pasos, separados por una línea en blanco", pasos),

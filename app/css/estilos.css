@@ -22,7 +22,16 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 .cabecera{background:var(--limon);color:var(--sobre-limon);padding:calc(env(safe-area-inset-top) + 28px) 20px 20px;display:grid;gap:14px;box-shadow:0 0 0 100vmax var(--limon);clip-path:inset(0 -100vmax)}
 .cabecera.alta{padding-block:calc(env(safe-area-inset-top) + 56px) 36px}
-.cabecera input{background:#fff;color:#25122f;border:0}
+.cabecera input[type=search]{color-scheme:light;background:#fff;color:#25122f;caret-color:#25122f;border:0}
+.cabecera input::placeholder{color:#6b5b75;opacity:1}
+.buscador{display:flex;gap:10px}.buscador input{flex:1}
+.filtrar{flex:none;min-height:48px;padding:0 16px;border:0;border-radius:12px;background:#25122f;color:var(--limon);font-weight:650}
+.panel{display:grid;gap:14px}.panel h2{font-size:17px;margin-bottom:7px}.panel .enlace{color:inherit;justify-self:start}
+.fichas{display:flex;flex-wrap:wrap;gap:8px}
+.fichas button{min-height:44px;padding:0 15px;border-radius:22px;border:2px solid var(--linea);background:none;font-size:16px;font-weight:600}
+.fichas button::first-letter{text-transform:uppercase}
+.fichas button[aria-pressed=true]{background:var(--limon);border-color:var(--limon);color:var(--sobre-limon)}
+.panel .fichas button{border-color:#25122f}.panel .fichas button[aria-pressed=true]{background:#25122f;border-color:#25122f;color:var(--limon)}
 .cabecera progress{width:100%;height:12px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#25122f26}
 .cabecera progress::-webkit-progress-bar{background:#25122f26}.cabecera progress::-webkit-progress-value{background:#25122f}.cabecera progress::-moz-progress-bar{background:#25122f}
 .opciones{display:flex;gap:8px;overflow-x:auto;margin-inline:-20px;padding:3px 20px;scrollbar-width:none}

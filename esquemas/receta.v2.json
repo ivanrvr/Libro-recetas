@@ -187,6 +187,61 @@
     "agregada": {
       "type": "string",
       "description": "Fecha de entrada en el libro"
+    },
+    "cocina": {
+      "enum": [
+        "espanola",
+        "italiana",
+        "francesa",
+        "mediterranea",
+        "arabe",
+        "mexicana",
+        "latinoamericana",
+        "estadounidense",
+        "japonesa",
+        "china",
+        "coreana",
+        "tailandesa",
+        "india",
+        "otra",
+        null
+      ],
+      "description": "Tradición culinaria, según el plato"
+    },
+    "foto_plato": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Dónde está el plato en la foto, en % desde la esquina superior izquierda",
+      "required": [
+        "x",
+        "y",
+        "ancho",
+        "alto"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "ancho": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "alto": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
     }
   },
   "additionalProperties": true

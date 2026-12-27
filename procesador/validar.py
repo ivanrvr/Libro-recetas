@@ -7,7 +7,7 @@ from pathlib import Path
 
 import jsonschema
 
-from .formato import CODIGO, TEMPORADAS, TIPOS, EntradaInvalida
+from .formato import COCINAS, CODIGO, ETIQUETAS, TEMPORADAS, TIPOS, EntradaInvalida
 from .migraciones import migrar
 
 VACIOS = {"", "null", "none", "n/a", "no indicado", "no indicada", "no especificado", "desconocido"}
@@ -61,6 +61,28 @@ def _tipo(v):
     return k if (k := _clave(v or "")) in TIPOS else None
 
 
+def _etiquetas(v):
+    """Unifica la escritura: «Freidora de Aire» y «freidora_de_aire» son la misma etiqueta."""
+    conocidas = {_clave(e): e for e in ETIQUETAS}
+    return list(dict.fromkeys(conocidas.get(_clave(t), t.lower().lstrip("#")) for t in _lista_textos(v)))
+
+
+def _plato(v):
+    """Rectángulo del plato en la foto, en porcentajes. Si no es coherente, se ignora."""
+    if not isinstance(v, dict):
+        return None
+    n = [v.get(k) for k in ("x", "y", "ancho", "alto")]
+    if any(isinstance(i, bool) or not isinstance(i, (int, float)) or not 0 <= i <= 100 for i in n):
+        return None
+    if all(i <= 1 for i in n):  # Vino en tanto por uno.
+        n = [i * 100 for i in n]
+    x, y, ancho, alto = n
+    ancho, alto = min(ancho, 100 - x), min(alto, 100 - y)
+    if ancho < 5 or alto < 5:
+        return None
+    return {"x": round(x), "y": round(y), "ancho": round(ancho), "alto": round(alto)}
+
+
 def _ingrediente(v):
     if isinstance(v, str):
         v = {"nombre": v}
@@ -98,6 +120,10 @@ def validar(datos, codigo: str) -> dict:
     tipo_original = _texto(r.get("tipo_plato"))
     if tipo_original and not _tipo(tipo_original):
         dudas.append(f"Tipo de plato no reconocido: {tipo_original}")
+    cocina = _texto(r.get("cocina"))
+    if cocina and _clave(cocina) not in COCINAS:
+        dudas.append(f"Tipo de cocina no reconocido: {cocina}")
+        cocina = "otra"
     temporada = est.get("temporada")
     temporada = [temporada] if isinstance(temporada, str) else temporada if isinstance(temporada, list) else []
 
@@ -108,7 +134,8 @@ def validar(datos, codigo: str) -> dict:
         estimado={**est, "raciones": _entero(est.get("raciones")), "minutos": _entero(est.get("minutos")),
                   "tipo_plato": _tipo(est.get("tipo_plato")),
                   "temporada": [t for t in TEMPORADAS if t in {_clave(x) for x in temporada}]},
-        etiquetas=list(dict.fromkeys(_lista_textos(r.get("etiquetas")))),
+        etiquetas=_etiquetas(r.get("etiquetas")), cocina=_clave(cocina) if cocina else None,
+        foto_plato=_plato(r.get("foto_plato")),
         ingredientes=[i for x in (r.get("ingredientes") if isinstance(r.get("ingredientes"), list) else [])
                       if (i := _ingrediente(x))],
         pasos=_lista_textos(r.get("pasos")), dudas=dudas,

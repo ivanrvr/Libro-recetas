@@ -5,6 +5,19 @@ export const TIPOS = {
   picoteo: "Picoteo", salsa: "Salsas", bebida: "Bebidas", otro: "Otros",
 };
 
+export const COCINAS = {
+  espanola: "Española", italiana: "Italiana", francesa: "Francesa", mediterranea: "Mediterránea", arabe: "Árabe",
+  mexicana: "Mexicana", latinoamericana: "Latinoamericana", estadounidense: "Estadounidense", japonesa: "Japonesa",
+  china: "China", coreana: "Coreana", tailandesa: "Tailandesa", india: "India", otra: "Otra cocina",
+};
+/** Las mismas que en procesador/formato.py y muse/formato.txt. */
+export const ETIQUETAS = {
+  "Cómo se hace": ["horno", "freidora de aire", "plancha", "una sola olla", "barbacoa", "sin cocinar"],
+  "Para cuándo": ["entre semana", "para invitados", "Navidad", "para llevar"],
+  "Cómo es": ["ligera", "contundente", "picante", "alta en proteínas", "vegetariana", "vegana"],
+};
+const CONOCIDAS = Object.values(ETIQUETAS).flat();
+
 export const normal = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const hoy = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 export const dias = (desde, hasta) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86400000);
@@ -65,17 +78,40 @@ export function combinar(r, mios = {}) {
     m === "sin_foto" ? !mios.foto :
     m === "foto_dudosa" ? !mios.foto && !mios.revisada : !mios.revisada);
   const ing = e.ingredientes ? e.ingredientes.map(i => i.nombre) : (r.ingredientes ?? []).map(i => i.nombre ?? i);
-  c.busqueda = normal([c.titulo, c.autor, TIPOS[c.tipo_plato], ...(c.etiquetas ?? []), ...ing].join(" "));
+  c.busqueda = normal([c.titulo, c.autor, TIPOS[c.tipo_plato], c.cocina && `cocina ${COCINAS[c.cocina]}`, ...(c.etiquetas ?? []), ...ing].join(" "));
   c.ultima = (mios.cocinados ?? []).reduce((u, x) => x.fecha > u ? x.fecha : u, "");
   return c;
 }
 
 export const enLibro = r => r.hayFoto && !r.archivada;
 
-export function filtrar(recetas, { texto = "", tipo = "", favoritas = false, archivadas = false } = {}) {
+export function filtrar(recetas, { texto = "", tipo = "", favoritas = false, archivadas = false, cocinas = [], etiquetas = [] } = {}) {
   const palabras = normal(texto).split(/\s+/).filter(Boolean);
   return recetas.filter(r => (archivadas ? r.archivada : enLibro(r)) && (!tipo || r.tipo_plato === tipo)
+    && (!cocinas.length || cocinas.includes(r.cocina)) && etiquetas.every(e => r.etiquetas?.includes(e))
     && (!favoritas || r.favorita) && palabras.every(p => r.busqueda.includes(p)));
+}
+
+/** Filtros que sirven de algo: solo lo que existe en el libro. Incluye las etiquetas que hayas creado tú. */
+export function filtrosDisponibles(recetas) {
+  const libro = recetas.filter(enLibro), hay = new Set(libro.flatMap(r => r.etiquetas ?? []));
+  const propias = new Set(libro.flatMap(r => r.mios.ediciones?.etiquetas ?? []).filter(e => !CONOCIDAS.includes(e)));
+  return {
+    cocinas: Object.entries(COCINAS).filter(([k]) => libro.some(r => r.cocina === k)),
+    grupos: [...Object.entries(ETIQUETAS), ["Mis etiquetas", [...propias].sort((a, b) => a.localeCompare(b, "es"))]]
+      .map(([g, es]) => [g, es.filter(e => hay.has(e))]).filter(([, es]) => es.length),
+  };
+}
+
+/** Posición (0–100) para que el plato quede en el centro de un marco que recorta la foto. */
+export function encuadre(plato, foto, marco) {
+  if (!plato) return null;
+  const escala = Math.max(marco.ancho / foto.ancho, marco.alto / foto.alto);
+  const eje = (inicio, largo, total, caja) => {
+    const sobra = total * escala - caja;
+    return sobra < 1 ? 50 : Math.round(Math.min(1, Math.max(0, ((inicio + largo / 2) / 100 * total * escala - caja / 2) / sobra)) * 100);
+  };
+  return [eje(plato.x, plato.ancho, foto.ancho, marco.ancho), eje(plato.y, plato.alto, foto.alto, marco.alto)];
 }
 
 /* ---------- ¿Qué cocino hoy? ---------- */

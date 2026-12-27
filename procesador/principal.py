@@ -83,12 +83,18 @@ class _Tanda:
                 continue
             self.cuenta["migradas"] += escribir(ruta, nueva)
 
+    def _plato(self, codigo):
+        try:
+            return leer(self.base / "recetas" / f"{codigo}.json").get("foto_plato")
+        except (OSError, ValueError, AttributeError):
+            return None
+
     def miniaturas_que_faltan(self):
         for ruta in sorted((self.base / "fotos").glob("*.jpg")):
             mini = self.base / "fotos" / "mini" / ruta.name
             if not mini.exists() and CODIGO.match(ruta.stem):
                 try:
-                    escribir_bytes(mini, fotos.preparar(ruta.read_bytes())[1])
+                    escribir_bytes(mini, fotos.preparar(ruta.read_bytes(), self._plato(ruta.stem))[1])
                 except EntradaInvalida as e:
                     print(f"Aviso: fotos/{ruta.name}: {e}")
 
@@ -106,6 +112,8 @@ class _Tanda:
             previa = leer(destino) if destino.exists() else {}
             r["agregada"] = previa.get("agregada") or date.today().isoformat()
             escribir(destino, r)
+            if r["foto_plato"] != previa.get("foto_plato"):  # Se rehará con el encuadre nuevo.
+                (self.base / "fotos" / "mini" / f"{codigo}.jpg").unlink(missing_ok=True)
             self.cuenta["recetas"] += 1
             ruta.unlink()
         self.limpiar_error(ruta.name)
@@ -121,7 +129,7 @@ class _Tanda:
             datos = fotos.desde_base64(ruta.read_text(encoding="utf-8", errors="replace"))
         else:
             datos = ruta.read_bytes()
-        grande, mini = fotos.preparar(datos)
+        grande, mini = fotos.preparar(datos, self._plato(codigo))
         escribir_bytes(self.base / "fotos" / "mini" / f"{codigo}.jpg", mini)
         escribir_bytes(self.base / "fotos" / f"{codigo}.jpg", grande)
         self.cuenta["fotos"] += 1
