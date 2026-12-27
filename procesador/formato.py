@@ -13,8 +13,9 @@ COCINAS = ("espanola", "italiana", "francesa", "mediterranea", "arabe", "mexican
            "estadounidense", "japonesa", "china", "coreana", "tailandesa", "india", "otra")
 # Escritas como se muestran. Se admiten otras, pero estas son las que ofrece la app como filtro.
 ETIQUETAS = ("horno", "freidora de aire", "plancha", "una sola olla", "barbacoa", "sin cocinar",
-             "entre semana", "para invitados", "Navidad", "para llevar",
+             "entre semana", "para niños", "para invitados", "Navidad", "para llevar",
              "contundente", "picante", "vegetariana", "vegana")
+SINONIMOS = {"kid friendly": "para niños", "apta para niños": "para niños"}
 # La app las calcula con los nutrientes; si llegan escritas a mano, se descartan.
 RETIRADAS = ("ligera", "alta en proteínas")
 NUTRIENTES = ("kcal", "proteinas", "grasas", "hidratos", "fibra")

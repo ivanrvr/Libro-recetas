@@ -232,12 +232,12 @@ def test_una_receta_ilegible_no_rompe_el_libro(tmp_path):
 
 def test_cocina_etiquetas_y_plato(tmp_path):
     poner(tmp_path, "entrada/Codigo_0001.json", receta(
-        cocina="Española", etiquetas=["Freidora de Aire", "freidora_de_aire", "navidad", "Queso"],
+        cocina="Española", etiquetas=["Freidora de Aire", "freidora_de_aire", "navidad", "Queso", "Kid-friendly"],
         foto_plato={"x": .1, "y": .6, "ancho": .5, "alto": .9}))
     poner(tmp_path, "entrada/Codigo_0002.json", receta("Codigo_0002", cocina="marciana", foto_plato={"x": 10, "y": "abajo"}))
     assert procesar(tmp_path)["errores"] == 0
     a, b = leer(tmp_path, "recetas/Codigo_0001.json"), leer(tmp_path, "recetas/Codigo_0002.json")
-    assert (a["cocina"], a["etiquetas"]) == ("espanola", ["freidora de aire", "Navidad", "queso"])
+    assert (a["cocina"], a["etiquetas"]) == ("espanola", ["freidora de aire", "Navidad", "queso", "para niños"])
     assert a["foto_plato"] == {"x": 10, "y": 60, "ancho": 50, "alto": 40}
     assert (b["cocina"], b["foto_plato"]) == ("otra", None)
     assert any("marciana" in d for d in b["dudas"])

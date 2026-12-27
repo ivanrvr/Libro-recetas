@@ -13,7 +13,7 @@ export const COCINAS = {
 /** Las mismas que en procesador/formato.py y muse/formato.txt. */
 export const ETIQUETAS = {
   "Cómo se hace": ["horno", "freidora de aire", "plancha", "una sola olla", "barbacoa", "sin cocinar"],
-  "Para cuándo": ["entre semana", "para invitados", "Navidad", "para llevar"],
+  "Para cuándo y quién": ["entre semana", "para niños", "para invitados", "Navidad", "para llevar"],
   "Cómo es": ["contundente", "picante", "vegetariana", "vegana"],
 };
 /** Etiquetas calculadas, con valores por ración. Al cambiar una regla se recalcula todo el libro. */

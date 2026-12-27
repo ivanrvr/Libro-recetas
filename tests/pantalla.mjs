@@ -28,7 +28,7 @@ const sumar = n => {
     esquema: 2, codigo, es_receta: true, titulo: n < 10 ? TITULOS[k] : `${TITULOS[k]} ${n}`, autor: "cocina_de_prueba", enlace: `https://www.instagram.com/reel/${codigo}/`,
     raciones: k === 0 ? 4 : null, minutos: null, tipo_plato: null, estimado: { raciones: 2, minutos: 10 + k * 8, tipo_plato: T[k], temporada: k < 5 ? ["invierno"] : [] },
     nutricion: n % 3 ? { kcal: 480, proteinas: 38, grasas: 14, hidratos: 45, fibra: 8, fiable: n % 3 === 1 } : { kcal: 390, proteinas: 12, grasas: 29, hidratos: 13, fibra: 1, fiable: true },
-    cocina: ["espanola", "italiana", "japonesa"][n % 3], etiquetas: [["horno", "entre semana"], ["picante"], ["una sola olla", "para invitados"]][n % 3], foto_plato: { x: 10, y: 20, ancho: 80, alto: 60 }, ingredientes: [{ cantidad: 1, unidad: "kg", nombre: "mejillones" }, { cantidad: "1½", unidad: null, nombre: "puerros" },
+    cocina: ["espanola", "italiana", "japonesa"][n % 3], etiquetas: [["horno", "entre semana", "para niños"], ["picante"], ["una sola olla", "para invitados"]][n % 3], foto_plato: { x: 10, y: 20, ancho: 80, alto: 60 }, ingredientes: [{ cantidad: 1, unidad: "kg", nombre: "mejillones" }, { cantidad: "1½", unidad: null, nombre: "puerros" },
       { cantidad: 210, unidad: "g", nombre: "nata" }, { cantidad: null, unidad: null, nombre: n === 7 ? "<img src=x onerror=window.malo=1>" : "pimienta blanca" }],
     pasos: ["Cocer los mejillones al vapor y retirarlos cuando se abran. Colar y reservar el caldo.", "Pochar el puerro en la mantequilla, sin que se dore.", "Añadir la nata y el caldo y dejar que espese.", "Incorporar los mejillones y calentar sin hervir."],
     dudas: ["El audio dice un puerro; la descripción, uno y medio."], descripcion_original: "", foto_verificada: n !== 3, agregada: "2026-12-20",
@@ -178,7 +178,7 @@ try {
   await p.getByRole("heading", { name: "Mejillones de casa" }).waitFor();
   await hasta(() => mios("Codigo_0000").ediciones?.titulo, "No se guardó la corrección");
   assert.deepEqual(Object.keys(mios("Codigo_0000").ediciones).sort(), ["cocina", "etiquetas", "fit", "ingredientes", "nutricion", "titulo"]);
-  assert.deepEqual(mios("Codigo_0000").ediciones.etiquetas, ["entre semana", "de la abuela"]);
+  assert.deepEqual(mios("Codigo_0000").ediciones.etiquetas, ["entre semana", "para niños", "de la abuela"]);
   await p.getByRole("button", { name: "de la abuela" }).click();
   await p.getByText("1 receta", { exact: true }).waitFor();
   await p.getByRole("button", { name: "Filtros (1)" }).click();
@@ -216,7 +216,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v4")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v5")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);

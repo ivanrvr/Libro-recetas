@@ -7,7 +7,7 @@ from pathlib import Path
 
 import jsonschema
 
-from .formato import COCINAS, CODIGO, ETIQUETAS, NUTRIENTES, RETIRADAS, TEMPORADAS, TIPOS, EntradaInvalida
+from .formato import COCINAS, CODIGO, ETIQUETAS, NUTRIENTES, RETIRADAS, SINONIMOS, TEMPORADAS, TIPOS, EntradaInvalida
 from .migraciones import migrar
 
 VACIOS = {"", "null", "none", "n/a", "no indicado", "no indicada", "no especificado", "desconocido"}
@@ -63,7 +63,8 @@ def _tipo(v):
 
 def _etiquetas(v):
     """Unifica la escritura: «Freidora de Aire» y «freidora_de_aire» son la misma etiqueta."""
-    conocidas, retiradas = {_clave(e): e for e in ETIQUETAS}, {_clave(e) for e in RETIRADAS}
+    conocidas = {**{_clave(e): e for e in ETIQUETAS}, **{_clave(k): v for k, v in SINONIMOS.items()}}
+    retiradas = {_clave(e) for e in RETIRADAS}
     return list(dict.fromkeys(conocidas.get(_clave(t), t.lower().lstrip("#")) for t in _lista_textos(v)
                               if _clave(t) not in retiradas))
 
