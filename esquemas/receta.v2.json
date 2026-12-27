@@ -242,6 +242,57 @@
           "maximum": 100
         }
       }
+    },
+    "nutricion": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Estimación por ración: kcal y gramos",
+      "required": [
+        "kcal",
+        "fiable"
+      ],
+      "properties": {
+        "kcal": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "proteinas": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "grasas": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "hidratos": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "fibra": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "fiable": {
+          "type": "boolean"
+        }
+      }
     }
   },
   "additionalProperties": true

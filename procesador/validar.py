@@ -7,7 +7,7 @@ from pathlib import Path
 
 import jsonschema
 
-from .formato import COCINAS, CODIGO, ETIQUETAS, TEMPORADAS, TIPOS, EntradaInvalida
+from .formato import COCINAS, CODIGO, ETIQUETAS, NUTRIENTES, RETIRADAS, TEMPORADAS, TIPOS, EntradaInvalida
 from .migraciones import migrar
 
 VACIOS = {"", "null", "none", "n/a", "no indicado", "no indicada", "no especificado", "desconocido"}
@@ -63,8 +63,27 @@ def _tipo(v):
 
 def _etiquetas(v):
     """Unifica la escritura: «Freidora de Aire» y «freidora_de_aire» son la misma etiqueta."""
-    conocidas = {_clave(e): e for e in ETIQUETAS}
-    return list(dict.fromkeys(conocidas.get(_clave(t), t.lower().lstrip("#")) for t in _lista_textos(v)))
+    conocidas, retiradas = {_clave(e): e for e in ETIQUETAS}, {_clave(e) for e in RETIRADAS}
+    return list(dict.fromkeys(conocidas.get(_clave(t), t.lower().lstrip("#")) for t in _lista_textos(v)
+                              if _clave(t) not in retiradas))
+
+
+def _nutricion(v, ingredientes):
+    """Nutrientes por ración. Solo es fiable si las cuentas cuadran y se conocen las cantidades."""
+    if not isinstance(v, dict):
+        return None
+    n = {k: round(x) if isinstance(x := v.get(k), (int, float)) and not isinstance(x, bool) and 0 <= x <= 5000 else None
+         for k in NUTRIENTES}
+    if not n["kcal"]:
+        return None
+    fiable = v.get("fiable") is True and None not in n.values()
+    if fiable:
+        calculadas = 4 * n["proteinas"] + 9 * n["grasas"] + 4 * n["hidratos"]
+        # Hacia arriba hay más margen: el alcohol aporta calorías y no aparece en la lista.
+        cuadran = calculadas * .75 - 20 <= n["kcal"] <= calculadas * 1.35 + 20
+        sin_cantidad = sum(1 for i in ingredientes if i["cantidad"] is None)
+        fiable = cuadran and sin_cantidad * 2 <= len(ingredientes)
+    return {**n, "fiable": fiable}
 
 
 def _plato(v):
@@ -142,6 +161,7 @@ def validar(datos, codigo: str) -> dict:
         descripcion_original=_texto(r.get("descripcion_original")),
         foto_verificada=r.get("foto_verificada") is True,
     )
+    r["nutricion"] = _nutricion(r.get("nutricion"), r["ingredientes"])
     if not r["ingredientes"] and not r["pasos"]:
         raise EntradaInvalida("No hay ingredientes ni pasos. Si el vídeo no es una receta, usa «es_receta»: false.")
     error = jsonschema.exceptions.best_match(_esquema().iter_errors(r))

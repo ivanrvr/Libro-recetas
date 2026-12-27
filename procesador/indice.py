@@ -26,7 +26,7 @@ def resumen(r, hay_foto):
         "codigo": r["codigo"], "titulo": r["titulo"], "autor": r.get("autor"),
         "raciones": r.get("raciones"), "minutos": r.get("minutos"), "tipo_plato": r.get("tipo_plato"),
         "estimado": {k: est.get(k) for k in ("raciones", "minutos", "tipo_plato", "temporada")},
-        "etiquetas": r.get("etiquetas") or [], "cocina": r.get("cocina"), "foto_plato": r.get("foto_plato"),
+        "etiquetas": r.get("etiquetas") or [], "cocina": r.get("cocina"), "nutricion": r.get("nutricion"), "foto_plato": r.get("foto_plato"),
         "ingredientes": [i["nombre"] for i in r.get("ingredientes") or []],
         "agregada": r.get("agregada"), "revisar": _motivos(r, hay_foto),
     }

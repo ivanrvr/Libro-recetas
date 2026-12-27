@@ -1,6 +1,6 @@
 import { avisar, h, icono } from "./dom.js";
 import { abrirReceta, cambiar, estado, foto, ponerFoto } from "./datos.js";
-import { COCINAS, ETIQUETAS, TIPOS, encuadre, enLibro, escalar, filtrar, filtrosDisponibles, hoy, normal, sugerir } from "./logica.js";
+import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, encuadre, enLibro, escalar, filtrar, filtrosDisponibles, hoy, normal, sugerir } from "./logica.js";
 
 export const MOTIVOS = {
   sin_foto: "Le falta la foto", foto_dudosa: "La foto quizá no muestra el plato", sin_ingredientes: "Sin ingredientes",
@@ -49,7 +49,7 @@ function vacio() {
 }
 
 /* ---------- Hoy ---------- */
-const eleccion = { minutos: 0, tipo: "", vistas: [], propuestas: null };
+const eleccion = { minutos: 0, tipo: "", fit: false, vistas: [], propuestas: null };
 export function vistaHoy() {
   const raiz = h("div.hoy");
   function pintar(nuevas) {
@@ -58,18 +58,20 @@ export function vistaHoy() {
       eleccion.vistas = [...eleccion.vistas, ...eleccion.propuestas.map(p => p.codigo)].slice(-60);
     }
     const ps = eleccion.propuestas.map(p => ({ ...p, r: estado.recetas.find(r => r.codigo === p.codigo) })).filter(p => p.r && enLibro(p.r));
+    const hayFit = estado.recetas.some(r => enLibro(r) && r.sana.includes("fit"));
     const elegir = k => v => { eleccion[k] = v; eleccion.vistas = []; pintar(true); };
     raiz.replaceChildren(
       h("header.cabecera", null, h("h1", null, "¿Qué cocino hoy?"),
         fichasOpcion([[0, "Sin prisa"], [20, "20 min"], [40, "40 min"], [60, "1 hora"]], eleccion.minutos, elegir("minutos"), "Tiempo"),
-        fichasOpcion([["", "De todo"], ...tiposPresentes()], eleccion.tipo, elegir("tipo"), "Tipo de plato")),
+        fichasOpcion([["", "De todo"], ...tiposPresentes()], eleccion.tipo, elegir("tipo"), "Tipo de plato"),
+        (hayFit || eleccion.fit) && h("div.opciones", null, h("button", { type: "button", "aria-pressed": String(eleccion.fit), onclick: () => elegir("fit")(!eleccion.fit) }, "Solo fit"))),
       ...(ps.length ? [
         h("a.principal", { href: `#receta-${ps[0].codigo}` }, marcoFoto(ps[0].r, false),
           h("div.rotulo", null, h("h2", null, ps[0].r.titulo), h("p", null, ps[0].motivo, minutos(ps[0].r)))),
         h("div.pareja", null, ps.slice(1).map(p => ficha(p.r, p.motivo))),
         h("div.centro", null, h("button.boton", { type: "button", onclick: () => { pintar(true); scrollTo({ top: 0, behavior: "smooth" }); } }, "Otras ideas")),
       ] : estado.recetas.some(enLibro)
-        ? [h("section.vacio", null, h("h2", null, "Nada encaja con eso"), h("p", null, "Prueba con más tiempo o con otro tipo de plato."))]
+        ? [h("section.vacio", null, h("h2", null, "Nada encaja con eso"), h("p", null, eleccion.fit ? "Prueba con más tiempo, con otro tipo de plato o sin «Solo fit»." : "Prueba con más tiempo o con otro tipo de plato."))]
         : [vacio()]));
   }
   pintar(!eleccion.propuestas?.length);
@@ -77,7 +79,7 @@ export function vistaHoy() {
 }
 
 /* ---------- Libro ---------- */
-const filtro = { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [] };
+const filtro = { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [], sana: [] };
 let panelAbierto = false;
 export function vistaLibro() {
   const rejilla = h("div.rejilla"), cuenta = h("p.menor", { role: "status" }), opciones = h("div"), panel = h("div.panel", { id: "filtros" });
@@ -94,7 +96,7 @@ export function vistaLibro() {
     puestas = 0;
     rejilla.replaceChildren();
     masFichas();
-    const { cocinas, grupos } = filtrosDisponibles(estado.recetas), activos = filtro.cocinas.length + filtro.etiquetas.length;
+    const { cocinas, sana, grupos } = filtrosDisponibles(estado.recetas), activos = filtro.cocinas.length + filtro.etiquetas.length + filtro.sana.length;
     const varios = (nombre, valores, k) => h("div", { role: "group", "aria-label": nombre }, h("h2", null, nombre), h("div.fichas", null, valores.map(([v, t]) =>
       h("button", { type: "button", "aria-pressed": String(filtro[k].includes(v)), onclick: () => {
         filtro[k] = filtro[k].includes(v) ? filtro[k].filter(x => x !== v) : [...filtro[k], v];
@@ -103,10 +105,10 @@ export function vistaLibro() {
       } }, t))));
     abrirPanel.textContent = activos ? `Filtros (${activos})` : "Filtros";
     abrirPanel.setAttribute("aria-expanded", String(panelAbierto));
-    abrirPanel.hidden = !activos && !cocinas.length && !grupos.length;
+    abrirPanel.hidden = !activos && !cocinas.length && !sana.length && !grupos.length;
     panel.hidden = !panelAbierto || abrirPanel.hidden;
-    panel.replaceChildren(...(cocinas.length ? [varios("Tipo de cocina", cocinas, "cocinas")] : []), ...grupos.map(([g, es]) => varios(g, es.map(e => [e, e]), "etiquetas")),
-      ...(activos ? [h("button.enlace", { type: "button", onclick: () => { filtro.cocinas = []; filtro.etiquetas = []; pintar(); } }, "Quitar filtros")] : []));
+    panel.replaceChildren(...(sana.length ? [varios("Nutrición", sana, "sana")] : []), ...(cocinas.length ? [varios("Tipo de cocina", cocinas, "cocinas")] : []), ...grupos.map(([g, es]) => varios(g, es.map(e => [e, e]), "etiquetas")),
+      ...(activos ? [h("button.enlace", { type: "button", onclick: () => { filtro.cocinas = []; filtro.etiquetas = []; filtro.sana = []; pintar(); } }, "Quitar filtros")] : []));
     cuenta.textContent = !lista.length ? "Ninguna receta encaja. Prueba a quitar algún filtro." : lista.length === 1 ? "1 receta" : `${lista.length} recetas`;
     opciones.replaceChildren(fichasOpcion(
       [["", "Todas"], ["fav", "Favoritas"], ...tiposPresentes(), ...(estado.recetas.some(r => r.archivada) ? [["arch", "Archivadas"]] : [])],
@@ -123,7 +125,7 @@ export function vistaLibro() {
 }
 
 function verEnLibro(cambio) {
-  Object.assign(filtro, { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [] }, cambio);
+  Object.assign(filtro, { texto: "", tipo: "", favoritas: false, archivadas: false, cocinas: [], etiquetas: [], sana: [] }, cambio);
   panelAbierto = false;
   location.hash = "#libro";
 }
@@ -202,7 +204,8 @@ export async function vistaReceta(codigo, repintar) {
     h("header", null, h("h1", null, r.titulo),
       h("p.datos", null, minutos(r), r.raciones && h("span.dato", null, icono("gente"), `${r.raciones_estimado ? "unas " : ""}${r.raciones} raciones`),
         r.tipo_plato && h("span.dato", null, TIPOS[r.tipo_plato])),
-      (r.cocina || r.etiquetas?.length > 0) && h("div.fichas", { role: "group", "aria-label": "Ver recetas parecidas" },
+      (r.cocina || r.sana.length > 0 || r.etiquetas?.length > 0) && h("div.fichas", { role: "group", "aria-label": "Ver recetas parecidas" },
+        r.sana.map(k => h("button.sana", { type: "button", onclick: () => verEnLibro({ sana: [k] }) }, NUTRICION[k][0])),
         r.cocina && h("button", { type: "button", onclick: () => verEnLibro({ cocinas: [r.cocina] }) }, COCINAS[r.cocina] ?? r.cocina),
         (r.etiquetas ?? []).map(e => h("button", { type: "button", onclick: () => verEnLibro({ etiquetas: [e] }) }, e))),
       h("div.acciones", null,
@@ -229,6 +232,11 @@ export async function vistaReceta(codigo, repintar) {
       h("div.valorar", { role: "group", "aria-label": "Mi valoración" }, h("span", null, "Me gusta"),
         [1, 2, 3, 4, 5].map(n => h("button.redondo", { type: "button", "aria-label": `${n} de 5`, "aria-pressed": String(n === r.mios.valoracion),
           onclick: () => guardar({ cambios: { valoracion: r.mios.valoracion === n ? null : n } }) }, n)))),
+    r.nutricion?.kcal && h("section", null, h("h2", null, "Nutrición por ración"),
+      h("dl.nutricion", null, NUTRIENTES.filter(([k]) => r.nutricion[k] != null).map(([k, t, u]) => h("div", null, h("dt", null, t), h("dd", null, `${r.nutricion[k]} ${u}`)))),
+      h("p.menor", null, r.mios.ediciones?.nutricion ? "Valores corregidos por ti." : r.nutricion.fiable
+        ? "Estimación orientativa a partir de los ingredientes."
+        : "Estimación poco fiable: faltan cantidades en el vídeo. No se usa para las etiquetas.")),
     veces.length > 0 && h("section", null, h("h2", null, veces.length === 1 ? "Cocinada una vez" : `Cocinada ${veces.length} veces`),
       h("ul.historial", null, veces.map(c => h("li", null, fechaCorta(c.fecha),
         h("button.enlace", { type: "button", "aria-label": `Quitar ${fechaCorta(c.fecha)}`, onclick: () => guardar({ quitarCocinado: c.id }) }, "Quitar"))))),
@@ -241,6 +249,8 @@ export async function vistaReceta(codigo, repintar) {
         h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { archivada: !r.archivada } }, r.archivada ? "De vuelta en el libro" : "Archivada. No se ha borrado nada.") }, r.archivada ? "Recuperar" : "Archivar"))));
 }
 const volver = () => h("button.volver", { type: "button", "aria-label": "Volver", onclick: () => history.length > 1 ? history.back() : (location.hash = "#libro") }, icono("atras"));
+
+const NUTRIENTES = [["kcal", "Calorías", "kcal"], ["proteinas", "Proteínas", "g"], ["grasas", "Grasas", "g"], ["hidratos", "Hidratos", "g"], ["fibra", "Fibra", "g"]];
 
 /* ---------- Corregir ---------- */
 export async function vistaEditar(codigo) {
@@ -278,11 +288,20 @@ export async function vistaEditar(codigo) {
     return [...(r.etiquetas ?? []).filter(e => todas.has(e)), ...[...todas].filter(e => !r.etiquetas?.includes(e))];
   };
   const pasos = h("textarea", { id: "e-pasos", rows: 12, value: r.pasos.join("\n\n") });
+  const cifras = NUTRIENTES.map(([k, t, u]) => [k, h("input", { id: `e-${k}`, inputmode: "numeric", value: r.nutricion?.[k] ?? "" }), u === "g" ? `${t} (g)` : t]);
+  const leerNutricion = () => {
+    const n = Object.fromEntries(cifras.map(([k, c]) => [k, /^\d{1,4}$/.test(c.value.trim()) ? +c.value : null]));
+    if (cifras.every(([k]) => n[k] === (r.nutricion?.[k] ?? null))) return r.nutricion ?? null;
+    return n.kcal ? { ...n, fiable: true } : null;
+  };
+  const fit = h("select", { id: "e-fit" }, [["", "Calcular con los datos"], ["si", "Sí, siempre"], ["no", "No, nunca"]].map(([v, t]) => h("option", { value: v }, t)));
+  fit.value = r.fit == null ? "" : r.fit ? "si" : "no";
   const entero = c => /^\d{1,4}$/.test(c.value.trim()) && +c.value > 0 ? +c.value : null;
   async function guardar(e) {
     e.preventDefault();
     const nuevo = {
       titulo: titulo.value.trim() || r.titulo, raciones: entero(nRaciones), minutos: entero(nMinutos), tipo_plato: tipo.value || null, cocina: cocina.value || null, etiquetas: leerEtiquetas(),
+      nutricion: leerNutricion(), fit: { si: true, no: false }[fit.value] ?? null,
       ingredientes: [...filas.children].map(f => {
         const [c, u, n] = [...f.querySelectorAll("input")].map(x => x.value.trim());
         return { ...f.original, cantidad: /^\d+(\.\d+)?$/.test(c) ? +c : c || null, unidad: u || null, nombre: n };
@@ -299,6 +318,7 @@ export async function vistaEditar(codigo) {
     h("div.tres", null, campo("e-raciones", "Raciones", nRaciones), campo("e-minutos", "Minutos", nMinutos), campo("e-tipo", "Tipo", tipo)),
     campo("e-cocina", "Tipo de cocina", cocina),
     h("h2", null, "Etiquetas"), fichas, campo("e-propias", "Las mías, separadas por comas", propias),
+    h("h2", null, "Nutrición por ración"), h("div.cinco", null, cifras.map(([k, c, t]) => campo(`e-${k}`, t, c))), campo("e-fit", "¿Es fit?", fit),
     h("h2", null, "Ingredientes"), filas,
     h("button.boton.suave", { type: "button", onclick: () => { filas.append(fila()); filas.lastChild.querySelector("input").focus(); } }, "Añadir ingrediente"),
     campo("e-pasos", "Pasos, separados por una línea en blanco", pasos),

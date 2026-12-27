@@ -14,8 +14,22 @@ export const COCINAS = {
 export const ETIQUETAS = {
   "Cómo se hace": ["horno", "freidora de aire", "plancha", "una sola olla", "barbacoa", "sin cocinar"],
   "Para cuándo": ["entre semana", "para invitados", "Navidad", "para llevar"],
-  "Cómo es": ["ligera", "contundente", "picante", "alta en proteínas", "vegetariana", "vegana"],
+  "Cómo es": ["contundente", "picante", "vegetariana", "vegana"],
 };
+/** Etiquetas calculadas, con valores por ración. Al cambiar una regla se recalcula todo el libro. */
+export const NUTRICION = {
+  fit: ["Fit", n => NUTRICION.proteina[1](n) && n.kcal <= 600 && n.grasas != null && n.grasas * 9 <= n.kcal * .35],
+  proteina: ["Alta en proteínas", n => n.proteinas >= 25 && n.proteinas * 4 >= n.kcal * .2],
+  grasa: ["Baja en grasa", n => n.grasas != null && n.grasas <= 10],
+  calorias: ["Baja en calorías", n => n.kcal <= 450],
+  hidratos: ["Baja en hidratos", n => n.hidratos != null && n.hidratos <= 20],
+  fibra: ["Rica en fibra", n => n.fibra >= 8],
+};
+/** Sin datos fiables no se pone ninguna. `fit` (true o false) es tu decisión y manda. */
+export function etiquetasNutricion(n, fit = null) {
+  const c = n?.kcal && n.fiable ? Object.keys(NUTRICION).filter(k => NUTRICION[k][1](n)) : [];
+  return fit == null ? c : [...(fit ? ["fit"] : []), ...c.filter(k => k !== "fit")];
+}
 const CONOCIDAS = Object.values(ETIQUETAS).flat();
 
 export const normal = t => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -72,23 +86,29 @@ export function combinar(r, mios = {}) {
     c[`${k}_estimado`] = valor(k) == null && est[k] != null;
   }
   c.temporada = est.temporada ?? [];
+  const antes = r.raciones ?? est.raciones;
+  if (c.nutricion && !e.nutricion && e.raciones && antes && e.raciones !== antes) {
+    // Has cambiado cuántas raciones salen: cada una lleva más o menos.
+    c.nutricion = Object.fromEntries(Object.entries(c.nutricion).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * antes / e.raciones) : v]));
+  }
+  c.sana = etiquetasNutricion(c.nutricion, c.fit);
   const motivos = r.revisar ?? [];
   c.hayFoto = !!mios.foto || !motivos.includes("sin_foto");
   c.motivos = motivos.filter(m =>
     m === "sin_foto" ? !mios.foto :
     m === "foto_dudosa" ? !mios.foto && !mios.revisada : !mios.revisada);
   const ing = e.ingredientes ? e.ingredientes.map(i => i.nombre) : (r.ingredientes ?? []).map(i => i.nombre ?? i);
-  c.busqueda = normal([c.titulo, c.autor, TIPOS[c.tipo_plato], c.cocina && `cocina ${COCINAS[c.cocina]}`, ...(c.etiquetas ?? []), ...ing].join(" "));
+  c.busqueda = normal([c.titulo, c.autor, TIPOS[c.tipo_plato], c.cocina && `cocina ${COCINAS[c.cocina]}`, ...(c.etiquetas ?? []), ...c.sana.map(k => NUTRICION[k][0]), ...ing].join(" "));
   c.ultima = (mios.cocinados ?? []).reduce((u, x) => x.fecha > u ? x.fecha : u, "");
   return c;
 }
 
 export const enLibro = r => r.hayFoto && !r.archivada;
 
-export function filtrar(recetas, { texto = "", tipo = "", favoritas = false, archivadas = false, cocinas = [], etiquetas = [] } = {}) {
+export function filtrar(recetas, { texto = "", tipo = "", favoritas = false, archivadas = false, cocinas = [], etiquetas = [], sana = [] } = {}) {
   const palabras = normal(texto).split(/\s+/).filter(Boolean);
   return recetas.filter(r => (archivadas ? r.archivada : enLibro(r)) && (!tipo || r.tipo_plato === tipo)
-    && (!cocinas.length || cocinas.includes(r.cocina)) && etiquetas.every(e => r.etiquetas?.includes(e))
+    && (!cocinas.length || cocinas.includes(r.cocina)) && etiquetas.every(e => r.etiquetas?.includes(e)) && sana.every(k => r.sana.includes(k))
     && (!favoritas || r.favorita) && palabras.every(p => r.busqueda.includes(p)));
 }
 
@@ -98,6 +118,7 @@ export function filtrosDisponibles(recetas) {
   const propias = new Set(libro.flatMap(r => r.mios.ediciones?.etiquetas ?? []).filter(e => !CONOCIDAS.includes(e)));
   return {
     cocinas: Object.entries(COCINAS).filter(([k]) => libro.some(r => r.cocina === k)),
+    sana: Object.entries(NUTRICION).filter(([k]) => libro.some(r => r.sana.includes(k))).map(([k, [t]]) => [k, t]),
     grupos: [...Object.entries(ETIQUETAS), ["Mis etiquetas", [...propias].sort((a, b) => a.localeCompare(b, "es"))]]
       .map(([g, es]) => [g, es.filter(e => hay.has(e))]).filter(([, es]) => es.length),
   };
@@ -135,9 +156,9 @@ export function puntuar(r, fecha) {
 }
 
 /** Tres propuestas, de tipos distintos si se puede. `vistas` evita repetir al pedir otras. */
-export function sugerir(recetas, { minutos = 0, tipo = "", fecha = hoy(), vistas = [], azar = Math.random } = {}) {
+export function sugerir(recetas, { minutos = 0, tipo = "", fit = false, fecha = hoy(), vistas = [], azar = Math.random } = {}) {
   let c = recetas.filter(r => enLibro(r) && (tipo ? r.tipo_plato === tipo : !["salsa", "bebida"].includes(r.tipo_plato))
-    && (!minutos || (r.minutos && r.minutos <= minutos)));
+    && (!fit || r.sana.includes("fit")) && (!minutos || (r.minutos && r.minutos <= minutos)));
   const nuevas = c.filter(r => !vistas.includes(r.codigo));
   if (nuevas.length) c = nuevas;
   c = c.map(r => ({ receta: r, ...puntuar(r, fecha), orden: 0 }));

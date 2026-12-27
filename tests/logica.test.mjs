@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ETIQUETAS, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, puntuar, sugerir, temporada } from "../app/js/logica.js";
+import { ETIQUETAS, etiquetasNutricion, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, puntuar, sugerir, temporada } from "../app/js/logica.js";
 
 const base = (codigo, mas = {}, mios) => combinar({
   codigo, titulo: `Plato ${codigo}`, autor: "x", raciones: null, minutos: null, tipo_plato: null, etiquetas: [],
@@ -66,16 +66,17 @@ test("penaliza lo cocinado hace poco y premia la temporada", () => {
 });
 
 test("filtra por cocina y etiquetas", () => {
-  const rs = [base("A", { cocina: "japonesa", etiquetas: ["ligera", "horno"] }), base("B", { cocina: "italiana", etiquetas: ["horno", "queso"] }),
+  const rs = [base("A", { cocina: "japonesa", etiquetas: ["picante", "horno"] }), base("B", { cocina: "italiana", etiquetas: ["horno", "queso"] }),
     base("C", {}, { ediciones: { etiquetas: ["de la abuela"], cocina: "espanola" } }), base("D", { cocina: "india", revisar: ["sin_foto"] })];
   const ver = f => filtrar(rs, f).map(r => r.codigo).join("");
   assert.equal(ver({ cocinas: ["japonesa", "italiana"] }), "AB");
-  assert.equal(ver({ etiquetas: ["horno", "ligera"] }), "A");
+  assert.equal(ver({ etiquetas: ["horno", "picante"] }), "A");
   assert.equal(ver({ texto: "cocina japonesa" }), "A");
   assert.equal(ver({ texto: "abuela" }), "C");
   assert.deepEqual(filtrosDisponibles(rs), {
     cocinas: [["espanola", "Española"], ["italiana", "Italiana"], ["japonesa", "Japonesa"]],
-    grupos: [["Cómo se hace", ["horno"]], ["Cómo es", ["ligera"]], ["Mis etiquetas", ["de la abuela"]]],
+    sana: [],
+    grupos: [["Cómo se hace", ["horno"]], ["Cómo es", ["picante"]], ["Mis etiquetas", ["de la abuela"]]],
   });
 });
 
@@ -93,4 +94,30 @@ test("las etiquetas son las mismas en la app, el procesador y Muse", async () =>
   const lista = Object.values(ETIQUETAS).flat();
   assert.deepEqual([...py.match(/^ETIQUETAS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]), lista);
   assert.ok(muse.includes(lista.join(", ")));
+});
+
+test("etiquetas de nutrición: límites, datos dudosos y tu decisión", () => {
+  const n = (kcal, proteinas, grasas, hidratos, fibra, fiable = true) => ({ kcal, proteinas, grasas, hidratos, fibra, fiable });
+  assert.deepEqual(etiquetasNutricion(n(480, 38, 14, 45, 8)), ["fit", "proteina", "fibra"]);
+  assert.deepEqual(etiquetasNutricion(n(600, 30, 23, 60, 1)), ["fit", "proteina"]);
+  assert.deepEqual(etiquetasNutricion(n(601, 40, 20, 60, 1)), ["proteina"]);
+  assert.deepEqual(etiquetasNutricion(n(600, 30, 24, 60, 1)), ["proteina"]);
+  assert.deepEqual(etiquetasNutricion(n(650, 32, 10, 20, 0)), ["grasa", "hidratos"]);
+  assert.deepEqual(etiquetasNutricion(n(450, 24, 11, 21, 7)), ["calorias"]);
+  assert.deepEqual(etiquetasNutricion(n(300, 40, null, null, null)), ["proteina", "calorias"]);
+  assert.deepEqual(etiquetasNutricion(n(480, 38, 14, 45, 8, false)), []);
+  assert.deepEqual(etiquetasNutricion(null, true), ["fit"]);
+  assert.deepEqual(etiquetasNutricion(n(480, 38, 14, 45, 8), false), ["proteina", "fibra"]);
+});
+
+test("la nutrición sigue a tus raciones y tus correcciones", () => {
+  const nutricion = { kcal: 400, proteinas: 30, grasas: 10, hidratos: 40, fibra: 4, fiable: true };
+  const r = base("A", { nutricion }, { ediciones: { raciones: 2 } });
+  assert.equal(r.nutricion.kcal, 800); assert.equal(r.nutricion.fiable, true); assert.ok(!r.sana.includes("fit"));
+  const mia = base("A", { nutricion }, { ediciones: { raciones: 2, nutricion: { ...nutricion, kcal: 500 } } });
+  assert.equal(mia.nutricion.kcal, 500);
+  assert.equal(base("A", { nutricion }, { ediciones: { nutricion: null } }).nutricion, null);
+  const rs = [base("A", { nutricion }), base("B")];
+  assert.deepEqual(filtrar(rs, { sana: ["fit", "grasa"] }).map(x => x.codigo), ["A"]);
+  assert.deepEqual(sugerir(rs, { fit: true }).map(x => x.receta.codigo), ["A"]);
 });

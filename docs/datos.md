@@ -20,6 +20,7 @@ Son archivos JSON y JPG normales: se pueden leer sin esta app.
 - Lo que tú cambias tiene prioridad sobre lo extraído del vídeo.
 - `raciones`, `minutos` y `tipo_plato` contienen lo que dice el vídeo. Lo deducido va en `estimado`.
 - `cocina` y `etiquetas` usan una lista fija para poder filtrar. Está en `procesador/formato.py`, `app/js/logica.js` y `app/muse/formato.txt`; una prueba comprueba que las etiquetas coinciden. Desde la app puedes añadir las tuyas.
+- `nutricion` son valores estimados por ración. Las etiquetas como «Fit» no se guardan: la app las calcula con las reglas de `NUTRICION`, en `app/js/logica.js`. Si `fiable` es `false`, no se calculan.
 - `foto_plato` indica dónde está el plato en la foto, en porcentajes. La miniatura se recorta a su alrededor; la foto grande no se modifica.
 - Los campos desconocidos se conservan.
 - Archivar una receta no borra nada.

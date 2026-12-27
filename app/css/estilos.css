@@ -27,6 +27,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .buscador{display:flex;gap:10px}.buscador input{flex:1}
 .filtrar{flex:none;min-height:48px;padding:0 16px;border:0;border-radius:12px;background:#25122f;color:var(--limon);font-weight:650}
 .panel{display:grid;gap:14px}.panel h2{font-size:17px;margin-bottom:7px}.panel .enlace{color:inherit;justify-self:start}
+.fichas .sana{background:var(--campo);border-color:transparent}
+.nutricion{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:12px;margin:0 0 10px}
+.nutricion dt{color:var(--suave);font-size:15px}.nutricion dd{margin:0;font:700 21px/1.2 var(--titulo)}
+.cinco{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;align-items:end}
 .fichas{display:flex;flex-wrap:wrap;gap:8px}
 .fichas button{min-height:44px;padding:0 15px;border-radius:22px;border:2px solid var(--linea);background:none;font-size:16px;font-weight:600}
 .fichas button::first-letter{text-transform:uppercase}
@@ -89,7 +93,7 @@ ul.marcables li{border-bottom:1px solid var(--linea)}
 ol.marcables{font-size:19px;line-height:1.48}
 .interruptor{display:flex;gap:12px;align-items:center;min-height:44px;color:var(--suave);font-size:16px}
 .dudas ul{list-style:disc;padding-left:1.2em;color:var(--suave)}.dudas li+li{margin-top:6px}
-.valorar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.valorar span{margin-right:6px}
+.valorar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}.valorar span{margin-right:0}
 .historial li{display:flex;justify-content:space-between;align-items:center}
 @media(min-width:760px){.columnas{display:grid;grid-template-columns:2fr 3fr}.rejilla{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.receta{max-width:900px;margin:auto}}
 

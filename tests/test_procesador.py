@@ -262,3 +262,23 @@ def test_la_miniatura_encuadra_el_plato_y_se_rehace_si_cambia(tmp_path):
     assert abs(m.width / m.height - .8) < .02
     assert m.getpixel((m.width // 2, m.height // 2))[0] > 200
     assert (tmp_path / "fotos/Codigo_0001.jpg").read_bytes() == grande
+
+
+@pytest.mark.parametrize("cambios,fiable", [
+    ({}, True), ({"kcal": 900}, False), ({"grasas": None}, False), ({"fiable": "true"}, False), ({"kcal": 560}, True)])
+def test_nutricion_fiable_solo_si_cuadra(tmp_path, cambios, fiable):
+    n = {"kcal": 480, "proteinas": 38, "grasas": 14.4, "hidratos": 45, "fibra": 6, "fiable": True, **cambios}
+    poner(tmp_path, "entrada/Codigo_0001.json", receta(nutricion=n, etiquetas=["Ligera", "horno"]))
+    procesar(tmp_path)
+    r = leer(tmp_path, "recetas/Codigo_0001.json")
+    assert r["nutricion"]["fiable"] is fiable and r["etiquetas"] == ["horno"]
+    assert leer(tmp_path, "indice.json")["recetas"][0]["nutricion"] == r["nutricion"]
+
+
+def test_nutricion_sin_cantidades_o_sin_sentido(tmp_path):
+    n = {"kcal": 480, "proteinas": 38, "grasas": 14, "hidratos": 45, "fibra": 6, "fiable": True}
+    poner(tmp_path, "entrada/Codigo_0001.json", receta(nutricion=n, ingredientes=["pollo", "arroz"]))
+    poner(tmp_path, "entrada/Codigo_0002.json", receta("Codigo_0002", nutricion={"kcal": "muchas"}))
+    assert procesar(tmp_path)["errores"] == 0
+    assert leer(tmp_path, "recetas/Codigo_0001.json")["nutricion"]["fiable"] is False
+    assert leer(tmp_path, "recetas/Codigo_0002.json")["nutricion"] is None
