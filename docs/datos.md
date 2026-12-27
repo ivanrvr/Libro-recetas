@@ -11,7 +11,7 @@ Son archivos JSON y JPG normales: se pueden leer sin esta app.
 | `mis-datos/CODIGO.json` | App | Tus correcciones, notas, favoritas, valoración e historial |
 | `mis-datos/CODIGO.jpg`, `.mini.jpg` | App | Tu propia foto |
 | `indice.json` | Procesador | Resumen. Se puede regenerar |
-| `procesados.json` | Procesador | Vídeos ya vistos: `receta` o `no_receta` |
+| `procesados.json` | Procesador | Vídeos ya vistos: `receta`, `no_receta` o `eliminada` |
 
 `CODIGO` es el identificador del vídeo en su enlace de Instagram.
 
@@ -24,6 +24,6 @@ Son archivos JSON y JPG normales: se pueden leer sin esta app.
 - `en` es la traducción al inglés de los textos. Si no encaja con el original, se descarta y la receta se ve en español. Los textos de la app están en `app/js/en.js`.
 - `foto_plato` indica dónde está el plato en la foto, en porcentajes. La miniatura se recorta a su alrededor; la foto grande no se modifica.
 - Los campos desconocidos se conservan.
-- Archivar una receta no borra nada.
+- Archivar una receta no borra nada. Eliminarla la oculta al momento, y el procesador borra sus archivos en su siguiente ejecución. Su código queda en `procesados.json` como `eliminada` para que no vuelva a entrar. Se puede recuperar desde el historial de Git, quitando también `eliminada` de `mis-datos/`.
 
 Los formatos completos están en [`esquemas/`](../esquemas).

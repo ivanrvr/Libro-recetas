@@ -42,7 +42,7 @@ export function vistaConectar() {
 export function vistaAyuda() {
   cargarTextos();
   const total = estado.procesados.total_coleccion, codigos = Object.values(estado.procesados.codigos ?? {});
-  const recetas = codigos.filter(c => c === "receta").length, descartes = codigos.length - recetas;
+  const recetas = codigos.filter(c => c === "receta").length, descartes = codigos.filter(c => c === "no_receta").length;
   const enCola = Object.keys(estado.arbol).filter(r => /^entrada\/[^/]+$/.test(r) && !r.endsWith(".gitkeep")).length;
   const fallos = h("div"), copia = h("p.menor");
   errores().then(es => es.length && fallos.append(

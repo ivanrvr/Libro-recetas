@@ -16,7 +16,7 @@ let api = null;
 function recomponer() {
   const mios = { ...estado.mios };
   for (const op of estado.pendientes) mios[op.codigo] = aplicar(mios[op.codigo], op);
-  estado.recetas = estado.indice.map(r => combinar(r, mios[r.codigo], idioma()));
+  estado.recetas = estado.indice.map(r => combinar(r, mios[r.codigo], idioma())).filter(r => !r.mios.eliminada);
   estado.misDatos = mios;
 }
 
@@ -122,7 +122,7 @@ async function limpiar(arbol) {
 export async function abrirReceta(codigo) {
   const resumen = estado.indice.find(r => r.codigo === codigo);
   const sha = estado.arbol[`recetas/${codigo}.json`];
-  if (!resumen || !sha) return null;
+  if (!resumen || !sha || estado.misDatos[codigo]?.eliminada) return null;
   return { ...combinar({ ...await json(sha), revisar: resumen.revisar }, estado.misDatos[codigo], idioma()), codigo };
 }
 

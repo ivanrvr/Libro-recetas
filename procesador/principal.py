@@ -49,7 +49,7 @@ class _Tanda:
     def __init__(self, base):
         self.base, self.entrada = base, base / "entrada"
         self.errores = self.entrada / "errores"
-        self.cuenta = {"recetas": 0, "fotos": 0, "descartadas": 0, "errores": 0, "migradas": 0}
+        self.cuenta = {"recetas": 0, "fotos": 0, "descartadas": 0, "errores": 0, "migradas": 0, "eliminadas": 0}
         ruta = base / "procesados.json"
         try:
             previo = leer(ruta) if ruta.exists() else {}
@@ -70,6 +70,24 @@ class _Tanda:
         for n in nombres:
             for r in (self.errores / n, self.errores / f"{n}.motivo.txt"):
                 r.unlink(missing_ok=True)
+
+    def eliminar(self):
+        """Borra lo que has eliminado en la app. El código queda apuntado para que no vuelva a entrar."""
+        for ruta in (self.base / "mis-datos").glob("*.json"):
+            try:
+                mios = leer(ruta)
+            except ValueError:
+                continue
+            codigo = ruta.stem
+            if not CODIGO.match(codigo) or not isinstance(mios, dict) or mios.get("eliminada") is not True:
+                continue
+            receta = self.base / "recetas" / f"{codigo}.json"
+            self.cuenta["eliminadas"] += receta.exists()
+            for r in (receta, self.base / "fotos" / f"{codigo}.jpg", self.base / "fotos" / "mini" / f"{codigo}.jpg",
+                      self.entrada / f"{codigo}.json", *(self.entrada / f"{codigo}{s}" for s in SUFIJOS_FOTO)):
+                r.unlink(missing_ok=True)
+            self.limpiar_error(f"{codigo}.json", *(codigo + s for s in SUFIJOS_FOTO))
+            self.codigos[codigo] = "eliminada"
 
     def migrar_existentes(self):
         for ruta in sorted((self.base / "recetas").glob("*.json")):
@@ -152,6 +170,7 @@ class _Tanda:
 
 def procesar(base: Path) -> dict:
     t = _Tanda(base)
+    t.eliminar()
     t.migrar_existentes()
     archivos = _archivos(t.entrada)
     for ruta in archivos:  # Primero las recetas; las fotos dependen de ellas.

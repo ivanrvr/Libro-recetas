@@ -137,7 +137,7 @@ export function vistaRevisar() {
   const lista = porRevisar();
   return h("div", null,
     h("header.cabecera", null, h("h1", null, tx("Por revisar")),
-      h("p", null, lista.length ? tx("Abre cada receta para cambiar la foto, corregirla o darla por buena.") : tx("Todo en orden."))),
+      h("p", null, lista.length ? tx("Abre cada receta para cambiar la foto, corregirla, darla por buena o eliminarla.") : tx("Todo en orden."))),
     h("section.cuerpo", null, h("ul.lista", null, lista.map(r => h("li", null, h("a", { href: `#receta-${r.codigo}` }, marcoFoto(r),
       h("div", null, h("h3", null, r.titulo), h("p.menor", null, r.motivos.map(m => tx(MOTIVOS[m] ?? m)).join(" · ")))))))));
 }
@@ -199,6 +199,15 @@ export async function vistaReceta(codigo, repintar) {
   const veces = [...(r.mios.cocinados ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const guardar = async (op, texto) => { await cambiar(codigo, op); if (texto) avisar(texto); repintar(); };
 
+  // Se elimina al segundo toque. El procesador borra los archivos y recuerda el código para que Muse no la repita.
+  const botonEliminar = () => h("button.boton.suave.borrar", { type: "button", onclick: async e => {
+    if (!e.target.dataset.seguro) { e.target.dataset.seguro = 1; e.target.textContent = tx("Pulsa otra vez para eliminar"); return; }
+    e.target.disabled = true;
+    await cambiar(codigo, { cambios: { eliminada: true } });
+    irAtras();
+    avisar(tx("Receta eliminada"), [tx("Deshacer"), async () => { await cambiar(codigo, { cambios: { eliminada: false } }); avisar(tx("De vuelta en el libro")); }]);
+  } }, tx("Eliminar"));
+
   return h("article.receta", null,
     volver(),
     marcoFoto(r, false),
@@ -216,7 +225,7 @@ export async function vistaReceta(codigo, repintar) {
     r.sin_traducir && h("p.menor.nota", null, tx("Esta receta aún no está traducida.")),
     r.motivos.length > 0 && h("aside.revision", null, h("p", null, r.motivos.map(m => tx(MOTIVOS[m] ?? m)).join(". "), "."),
       h("div.acciones", null, h("label.boton.suave", { for: "archivo-foto" }, tx("Poner mi foto")),
-        !r.motivos.includes("sin_foto") && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { revisada: true } }, tx("Dada por buena")) }, tx("Está bien así")))),
+        !r.motivos.includes("sin_foto") && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { revisada: true } }, tx("Dada por buena")) }, tx("Está bien así")), botonEliminar())),
     h("div.columnas", null,
       h("section", null, h("h2", null, tx("Ingredientes")),
         r.raciones && h("div.raciones", null,
@@ -249,7 +258,8 @@ export async function vistaReceta(codigo, repintar) {
         h("label.boton.suave", { for: "archivo-foto" }, tx("Cambiar foto")),
         r.mios.foto && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { foto: false } }, tx("Foto del vídeo recuperada")) }, tx("Usar la del vídeo")),
         h("a.boton.suave", { href: `#editar-${codigo}` }, tx("Corregir")),
-        h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { archivada: !r.archivada } }, r.archivada ? tx("De vuelta en el libro") : tx("Archivada. No se ha borrado nada.")) }, r.archivada ? tx("Recuperar") : tx("Archivar")))));
+        h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { archivada: !r.archivada } }, r.archivada ? tx("De vuelta en el libro") : tx("Archivada. No se ha borrado nada.")) }, r.archivada ? tx("Recuperar") : tx("Archivar")),
+        !r.motivos.length && botonEliminar())));
 }
 async function compartir(text) {
   try {
@@ -260,7 +270,8 @@ async function compartir(text) {
     if (e.name !== "AbortError") avisar(tx("No se ha podido compartir. Inténtalo otra vez."));
   }
 }
-const volver = () => h("button.volver", { type: "button", "aria-label": tx("Volver"), onclick: () => history.length > 1 ? history.back() : (location.hash = "#libro") }, icono("atras"));
+const irAtras = () => history.length > 1 ? history.back() : (location.hash = "#libro");
+const volver = () => h("button.volver", { type: "button", "aria-label": tx("Volver"), onclick: irAtras }, icono("atras"));
 
 const NUTRIENTES = [["kcal", "Calorías", "kcal"], ["proteinas", "Proteínas", "g"], ["grasas", "Grasas", "g"], ["hidratos", "Hidratos", "g"], ["fibra", "Fibra", "g"]];
 

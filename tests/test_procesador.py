@@ -292,3 +292,22 @@ def test_traduccion_completa_o_ninguna(tmp_path):
     assert leer(tmp_path, "recetas/Codigo_0001.json")["en"]["ingredientes"][1] == {"nombre": "leeks", "unidad": None}
     assert leer(tmp_path, "recetas/Codigo_0002.json")["en"] is None
     assert [r["en"] and r["en"]["ingredientes"] for r in leer(tmp_path, "indice.json")["recetas"]] == [None, ["mussels", "leeks"]]
+
+
+def test_eliminar_borra_recuerda_y_no_vuelve(tmp_path):
+    for c in ("Codigo_0001", "Codigo_0002"):
+        poner(tmp_path, f"entrada/{c}.json", receta(c))
+        poner(tmp_path, f"entrada/{c}.jpg", foto())
+    procesar(tmp_path)
+    mios = poner(tmp_path, "mis-datos/Codigo_0001.json", {"codigo": "Codigo_0001", "eliminada": True, "notas": "x"})
+    antes = mios.read_bytes()
+    poner(tmp_path, "mis-datos/Codigo_0002.json", {"codigo": "Codigo_0002", "eliminada": False})
+    assert procesar(tmp_path)["eliminadas"] == 1
+    poner(tmp_path, "entrada/Codigo_0001.json", receta())  # Muse la vuelve a enviar.
+    poner(tmp_path, "entrada/Codigo_0001.foto.txt", b64(foto()))
+    procesar(tmp_path)
+    assert not list(tmp_path.glob("**/Codigo_0001.jpg")) and not (tmp_path / "recetas/Codigo_0001.json").exists()
+    assert not list((tmp_path / "entrada").glob("*.*"))
+    assert leer(tmp_path, "procesados.json")["codigos"] == {"Codigo_0001": "eliminada", "Codigo_0002": "receta"}
+    assert [r["codigo"] for r in leer(tmp_path, "indice.json")["recetas"]] == ["Codigo_0002"]
+    assert (tmp_path / "fotos/mini/Codigo_0002.jpg").exists() and mios.read_bytes() == antes

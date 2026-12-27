@@ -34,10 +34,11 @@ export function icono(nombre) {
 }
 
 let reloj;
-export function avisar(texto) {
+/** `accion` es un botón opcional: [texto, función]. */
+export function avisar(texto, accion) {
   const el = document.getElementById("aviso");
-  el.textContent = texto;
+  el.replaceChildren(texto, ...(accion ? [h("button", { type: "button", onclick: () => { el.classList.remove("visible"); accion[1](); } }, accion[0])] : []));
   el.classList.add("visible");
   clearTimeout(reloj);
-  reloj = setTimeout(() => el.classList.remove("visible"), 4500);
+  reloj = setTimeout(() => el.classList.remove("visible"), accion ? 9000 : 4500);
 }

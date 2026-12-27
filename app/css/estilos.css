@@ -117,6 +117,9 @@ ol.marcables{font-size:19px;line-height:1.48}
 #menu svg{height:28px}
 .globo{position:absolute;top:5px;left:calc(50% + 10px);min-width:20px;padding:0 5px;border-radius:10px;background:var(--tomate);color:var(--fondo);font-size:13px;line-height:20px;text-align:center}
 #aviso{position:fixed;z-index:5;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));translate:-50% 20px;width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:14px;background:var(--tinta);color:var(--fondo);font-weight:600;opacity:0;pointer-events:none;transition:.2s}
+#aviso button{margin-left:14px;min-height:44px;margin-block:-10px;padding:0 6px;border:0;background:none;font-weight:750;text-decoration:underline}
+#aviso.visible:has(button){pointer-events:auto}
+.boton.borrar{color:var(--tomate)}.revision .boton.borrar{background:#fff;color:#b3230f}
 #aviso.visible{opacity:1;translate:-50% 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .receta>.nota{padding:10px 20px 0}

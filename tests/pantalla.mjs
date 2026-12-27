@@ -199,6 +199,22 @@ try {
   await p.getByText("933 recetas").waitFor();
   ok("poner una foto propia mete la receta en el libro");
 
+  await ir(p, "#revisar");
+  await p.getByRole("link", { name: /Ensalada de garbanzos/ }).click();
+  await p.getByRole("button", { name: "Eliminar" }).click();
+  await foto(p, "6b-eliminar");
+  assert.equal(mios("Codigo_0003"), null);
+  await p.getByRole("button", { name: "Pulsa otra vez para eliminar" }).click();
+  await p.getByText("Todo en orden.").waitFor();
+  await foto(p, "6c-eliminada");
+  await hasta(() => mios("Codigo_0003")?.eliminada === true, "No se eliminó");
+  await ir(p, "#libro");
+  await p.getByText("932 recetas").waitFor();
+  await p.getByRole("button", { name: "Deshacer" }).click();
+  await p.getByText("933 recetas").waitFor();
+  await hasta(() => mios("Codigo_0003")?.eliminada === false, "No se deshizo");
+  ok("eliminar pide confirmación y se puede deshacer");
+
   await ir(p, "#receta-Codigo_0007");
   await p.getByText("<img src=x").waitFor();
   assert.equal(await p.evaluate(() => window.malo), undefined);
@@ -217,7 +233,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v6")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v7")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);
