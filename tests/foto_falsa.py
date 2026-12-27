@@ -14,7 +14,7 @@ for n in range(6):
     azar = random.Random(n)
     i = Image.new("RGB", (800, 1000), MESAS[n])
     d = ImageDraw.Draw(i)
-    d.ellipse([70, 190, 750, 870], fill="#0003" if False else "#1c1c1c")
+    d.ellipse([70, 190, 750, 870], fill="#1c1c1c")
     i = i.filter(ImageFilter.GaussianBlur(24))
     d = ImageDraw.Draw(i)
     d.ellipse([60, 160, 740, 840], fill="#f7f5f2")
