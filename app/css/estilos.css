@@ -119,3 +119,4 @@ ol.marcables{font-size:19px;line-height:1.48}
 #aviso{position:fixed;z-index:5;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));translate:-50% 20px;width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:14px;background:var(--tinta);color:var(--fondo);font-weight:600;opacity:0;pointer-events:none;transition:.2s}
 #aviso.visible{opacity:1;translate:-50% 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.receta>.nota{padding:10px 20px 0}

@@ -282,3 +282,13 @@ def test_nutricion_sin_cantidades_o_sin_sentido(tmp_path):
     assert procesar(tmp_path)["errores"] == 0
     assert leer(tmp_path, "recetas/Codigo_0001.json")["nutricion"]["fiable"] is False
     assert leer(tmp_path, "recetas/Codigo_0002.json")["nutricion"] is None
+
+
+def test_traduccion_completa_o_ninguna(tmp_path):
+    en = {"titulo": "Mussels", "ingredientes": [{"nombre": "mussels", "unidad": "kg"}, "leeks"], "pasos": ["Steam.", "Serve."]}
+    poner(tmp_path, "entrada/Codigo_0001.json", receta(en=en))
+    poner(tmp_path, "entrada/Codigo_0002.json", receta("Codigo_0002", en={**en, "pasos": ["Steam."]}))
+    assert procesar(tmp_path)["errores"] == 0
+    assert leer(tmp_path, "recetas/Codigo_0001.json")["en"]["ingredientes"][1] == {"nombre": "leeks", "unidad": None}
+    assert leer(tmp_path, "recetas/Codigo_0002.json")["en"] is None
+    assert [r["en"] and r["en"]["ingredientes"] for r in leer(tmp_path, "indice.json")["recetas"]] == [None, ["mussels", "leeks"]]

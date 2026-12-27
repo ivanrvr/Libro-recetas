@@ -293,6 +293,56 @@
           "type": "boolean"
         }
       }
+    },
+    "en": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Traducción al inglés, en el mismo orden que el original",
+      "required": [
+        "titulo",
+        "ingredientes",
+        "pasos"
+      ],
+      "properties": {
+        "titulo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ingredientes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "nombre"
+            ],
+            "properties": {
+              "nombre": {
+                "type": "string"
+              },
+              "unidad": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "pasos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dudas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "additionalProperties": true

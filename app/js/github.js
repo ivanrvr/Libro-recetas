@@ -1,4 +1,6 @@
 // Lectura y escritura del repositorio privado con la API de GitHub.
+import { tx } from "./idioma.js";
+
 export class ErrorGitHub extends Error {
   constructor(mensaje, estado) { super(mensaje); this.estado = estado; }
 }
@@ -27,7 +29,7 @@ export function GitHub({ token, repo, rama = "main" }) {
     } catch {
       throw new ErrorGitHub("Sin conexión con GitHub.", 0);
     }
-    if (!r.ok) throw new ErrorGitHub(MENSAJES[r.status] ?? `GitHub ha respondido con un error (${r.status}).`, r.status);
+    if (!r.ok) throw new ErrorGitHub(MENSAJES[r.status] ?? tx("GitHub ha respondido con un error ({n}).", { n: r.status }), r.status);
     return r;
   }
   const deRuta = ruta => `/contents/${ruta.split("/").map(encodeURIComponent).join("/")}`;

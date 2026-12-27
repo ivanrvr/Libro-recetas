@@ -21,6 +21,7 @@ Por cada vídeo que sea una receta, crea dos archivos. CODIGO es el identificado
   "ingredientes": [{"cantidad": 150, "unidad": "ml", "nombre": "vino blanco", "fuente": "descripcion"}],
   "pasos": [],
   "dudas": [],
+  "en": {"titulo": "", "ingredientes": [{"nombre": "white wine", "unidad": "ml"}], "pasos": [], "dudas": []},
   "descripcion_original": "",
   "foto_verificada": false,
   "foto_plato": {"x": 10, "y": 55, "ancho": 70, "alto": 30}
@@ -32,7 +33,9 @@ Por cada vídeo que sea una receta, crea dos archivos. CODIGO es el identificado
 - Vuelve a leer el archivo guardado en GitHub y comprueba que tiene la misma longitud que el original.
 
 REGLAS
-- Escribe en español y con unidades métricas. Si conviertes una medida, dilo en "dudas".
+- Escribe en español de España y con unidades métricas. Si conviertes una medida, dilo en "dudas".
+- "en" es la traducción al inglés británico de titulo, ingredientes, pasos y dudas. Mismo número de ingredientes y de pasos, y en el mismo orden. Traduce de forma natural, como en un libro de cocina, sin añadir ni quitar información. El resto de campos va solo en español.
+- "dudas": como mucho 5, breves, y solo lo que afecte a cocinar la receta.
 - No inventes. En "raciones", "minutos", "cantidad" y "unidad" pon solo lo que diga el vídeo; si no lo dice, null.
 - En "estimado" sí debes dar tu mejor estimación de raciones, minutos, tipo de plato y temporada.
 - tipo_plato: entrante, ensalada, sopa, pasta_arroz, carne, pescado, verdura, huevos, postre, desayuno, picoteo, salsa, bebida u otro.

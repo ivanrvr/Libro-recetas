@@ -31,11 +31,12 @@ const sumar = n => {
     cocina: ["espanola", "italiana", "japonesa"][n % 3], etiquetas: [["horno", "entre semana", "para niños"], ["picante"], ["una sola olla", "para invitados"]][n % 3], foto_plato: { x: 10, y: 20, ancho: 80, alto: 60 }, ingredientes: [{ cantidad: 1, unidad: "kg", nombre: "mejillones" }, { cantidad: "1½", unidad: null, nombre: "puerros" },
       { cantidad: 210, unidad: "g", nombre: "nata" }, { cantidad: null, unidad: null, nombre: n === 7 ? "<img src=x onerror=window.malo=1>" : "pimienta blanca" }],
     pasos: ["Cocer los mejillones al vapor y retirarlos cuando se abran. Colar y reservar el caldo.", "Pochar el puerro en la mantequilla, sin que se dore.", "Añadir la nata y el caldo y dejar que espese.", "Incorporar los mejillones y calentar sin hervir."],
+    en: n === 7 ? null : { titulo: `Dish ${n}`, ingredientes: [["mussels", "kg"], ["leeks", null], ["cream", "g"], ["white pepper", null]].map(([nombre, unidad]) => ({ nombre, unidad })), pasos: ["Steam the mussels.", "Soften the leek in butter.", "Add the cream and simmer.", "Return the mussels and warm through."], dudas: ["The audio says one leek; the caption, one and a half."] },
     dudas: ["El audio dice un puerro; la descripción, uno y medio."], descripcion_original: "", foto_verificada: n !== 3, agregada: "2026-12-20",
   };
   poner(`recetas/${codigo}.json`, r);
   if (n !== 4) { poner(`fotos/${codigo}.jpg`, fotos[n % 6]); poner(`fotos/mini/${codigo}.jpg`, fotos[n % 6]); }
-  indice.push({ ...r, ingredientes: r.ingredientes.map(i => i.nombre), pasos: undefined, revisar: n === 4 ? ["sin_foto"] : n === 3 ? ["foto_dudosa"] : [] });
+  indice.push({ ...r, ingredientes: r.ingredientes.map(i => i.nombre), pasos: undefined, en: r.en && { titulo: r.en.titulo, ingredientes: r.en.ingredientes.map(i => i.nombre) }, revisar: n === 4 ? ["sin_foto"] : n === 3 ? ["foto_dudosa"] : [] });
   codigos[codigo] = "receta";
   poner("indice.json", { esquema: 2, recetas: indice });
   poner("procesados.json", { esquema: 1, total_coleccion: TOTAL + 20, codigos });
@@ -216,7 +217,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v5")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v6")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);
@@ -256,6 +257,29 @@ try {
   await foto(p, "9-oscuro-libro");
   await p.getByLabel("Buscar").fill("");
   ok("un iPhone nuevo recupera todo");
+
+  await ir(p, "#ayuda");
+  await p.getByRole("button", { name: "English" }).click();
+  await p.getByRole("heading", { name: "How it works" }).waitFor();
+  const espanol = await p.evaluate(async () => Object.entries((await import("./js/en.js")).EN).filter(([k, v]) => k !== v && k.length > 3).map(([k]) => k.split("{")[0].trim()).filter(k => k.length > 6));
+  for (const h of ["#ayuda", "#hoy", "#libro", "#revisar", "#receta-Codigo_0001", "#editar-Codigo_0001"]) {
+    await ir(p, h);
+    await p.waitForTimeout(350);
+    if (h === "#libro") await p.getByRole("button", { name: "Filters" }).click();
+    const visto = await p.evaluate(() => document.body.innerText + [...document.querySelectorAll("[aria-label],[placeholder]")].map(e => `${e.ariaLabel} ${e.placeholder ?? ""}`).join("\n"));
+    const sobra = espanol.filter(k => visto.includes(k) && !["ingrediente", "Repositorio"].includes(k));
+    assert.deepEqual(sobra, [], `Queda español en ${h}`);
+    await foto(p, `en-${h.slice(1, 7)}`);
+  }
+  await p.getByLabel("Name", { exact: true }).fill("My dish");
+  await p.getByRole("button", { name: "Save" }).click();
+  await hasta(() => mios("Codigo_0001")?.ediciones?.titulo === "My dish", "No se guardó la corrección en inglés");
+  assert.deepEqual(Object.keys(mios("Codigo_0001").ediciones), ["titulo"]);
+  await ir(p, "#receta-Codigo_0007");
+  await p.getByText("hasn’t been translated").waitFor();
+  await p.reload();
+  await p.getByText("hasn’t been translated").waitFor();
+  ok("en inglés: ni un texto en español, y corregir guarda solo lo tocado");
 
   for (const h of ["#hoy", "#libro", "#revisar", "#ayuda", "#receta-Codigo_0000", "#editar-Codigo_0000"]) {
     await p.setViewportSize({ width: 320, height: 640 });

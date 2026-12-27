@@ -1,4 +1,6 @@
 // Reglas puras, sin red ni pantalla. Se prueban en tests/logica.test.mjs.
+import { idioma, tx, unidadEn } from "./idioma.js";
+
 export const TIPOS = {
   entrante: "Entrantes", ensalada: "Ensaladas", sopa: "Sopas y cremas", pasta_arroz: "Pasta y arroz", carne: "Carne",
   pescado: "Pescado", verdura: "Verdura", huevos: "Huevos", postre: "Postres", desayuno: "Desayunos",
@@ -53,7 +55,7 @@ export function formatear(n) {
   const entero = Math.floor(n + 1e-9), resto = n - entero;
   if (resto < .02) return String(entero);
   for (const [f, v] of Object.entries(FRACCION)) if (Math.abs(resto - v) < .02) return (entero || "") + f;
-  return n.toFixed(n < 1 ? 2 : 1).replace(/\.?0+$/, "").replace(".", ",");
+  return n.toFixed(n < 1 ? 2 : 1).replace(/\.?0+$/, "").replace(".", idioma() === "en" ? "." : ",");
 }
 /** Multiplica una cantidad. Si no se entiende ("al gusto"), la deja igual. */
 export function escalar(cantidad, factor) {
@@ -65,17 +67,17 @@ export function escalar(cantidad, factor) {
 }
 
 /** Cantidad y unidad para leer: «1½», no «1½ unidad». */
-export const medida = (i, factor = 1) => [escalar(i.cantidad, factor), /^(unidad(es)?|uds?\.?)$/i.test(i.unidad ?? "") ? null : i.unidad].filter(Boolean).join(" ");
+export const medida = (i, factor = 1) => [escalar(i.cantidad, factor), /^(unidad(es)?|uds?\.?|units?)$/i.test(i.unidad ?? "") ? null : i.unidad].filter(Boolean).join(" ");
 
 /* ---------- Compartir ---------- */
 /** La receta como mensaje, con las raciones que se ven en pantalla. No incluye notas ni otros datos tuyos. */
 export function textoReceta(r, raciones = r.raciones) {
   const f = r.raciones && raciones ? raciones / r.raciones : 1;
-  const datos = [raciones && `${r.raciones_estimado && raciones > 1 ? "unas " : ""}${raciones} ${raciones === 1 ? "ración" : "raciones"}`, r.minutos && `${r.minutos_estimado ? "unos " : ""}${r.minutos} min`].filter(Boolean);
+  const datos = [raciones && (raciones === 1 ? tx("1 ración") : tx(r.raciones_estimado ? "unas {n} raciones" : "{n} raciones", { n: raciones })), r.minutos && tx(r.minutos_estimado ? "unos {n} min" : "{n} min", { n: r.minutos })].filter(Boolean);
   const partes = [[r.titulo, datos.join(" · ")].filter(Boolean).join("\n")];
-  if (r.ingredientes.length) partes.push(["INGREDIENTES", ...r.ingredientes.map(i => `• ${`${medida(i, f)} ${i.nombre}`.trim()}`)].join("\n"));
-  if (r.pasos.length) partes.push(["PASOS", ...r.pasos.map((p, n) => `${n + 1}. ${p}`)].join("\n"));
-  if (r.enlace) partes.push(`Vídeo original${r.autor ? ` de @${r.autor}` : ""}:\n${r.enlace}`);
+  if (r.ingredientes.length) partes.push([tx("INGREDIENTES"), ...r.ingredientes.map(i => `• ${`${medida(i, f)} ${i.nombre}`.trim()}`)].join("\n"));
+  if (r.pasos.length) partes.push([tx("PASOS"), ...r.pasos.map((p, n) => `${n + 1}. ${p}`)].join("\n"));
+  if (r.enlace) partes.push(`${r.autor ? tx("Vídeo original de @{autor}:", { autor: r.autor }) : tx("Vídeo original:")}\n${r.enlace}`);
   return partes.join("\n\n");
 }
 
@@ -91,8 +93,43 @@ export function aplicar(mios, op) {
   return m;
 }
 
+/** Posición de un texto; si está repetido, prefiere la suya. */
+const buscar = (lista, texto, pos) => lista[pos] === texto ? pos : lista.indexOf(texto);
+/**
+ * Cambia los textos de una receta ya combinada por su traducción. Se busca por el texto original,
+ * así que lo que hayas escrito tú se queda como está. `original` conserva la versión en español.
+ */
+function traducir(c, r) {
+  const en = r.en, original = { ...c };
+  const ingredientes = r.ingredientes ?? [], nombre = i => i.nombre ?? i;
+  c.original = original;
+  if (c.titulo === r.titulo) c.titulo = en.titulo;
+  c.ingredientes = (c.ingredientes ?? []).map((i, pos) => {
+    const n = buscar(ingredientes.map(nombre), nombre(i), pos), t = en.ingredientes[n];
+    if (typeof i === "string") return n < 0 ? i : nombre(t);
+    return { ...i, nombre: n < 0 ? i.nombre : t.nombre, unidad: n >= 0 && t.unidad && i.unidad === ingredientes[n].unidad ? t.unidad : unidadEn(i.unidad) };
+  });
+  if (c.pasos) c.pasos = c.pasos.map(p => en.pasos[r.pasos.indexOf(p)] ?? p);
+  if (en.dudas?.length) c.dudas = en.dudas;
+}
+/** Al guardar en otro idioma, lo que no has tocado vuelve a su texto en español. */
+export function enOriginal(r, nuevo) {
+  const o = r.original;
+  if (!o) return nuevo;
+  const vuelta = (texto, vistos, originales) => { const n = vistos.indexOf(texto); return n < 0 ? texto : originales[n]; };
+  return {
+    ...nuevo,
+    titulo: vuelta(nuevo.titulo, [r.titulo], [o.titulo]),
+    pasos: nuevo.pasos.map(p => vuelta(p, r.pasos, o.pasos)),
+    ingredientes: nuevo.ingredientes.map((i, pos) => {
+      const n = buscar(r.ingredientes.map(x => x.nombre), i.nombre, pos);
+      return n < 0 ? i : { ...i, nombre: o.ingredientes[n].nombre, unidad: i.unidad === (r.ingredientes[n].unidad ?? null) ? o.ingredientes[n].unidad ?? null : i.unidad };
+    }),
+  };
+}
+
 /** Une lo que extrajo Muse con tus cambios. Los tuyos mandan. */
-export function combinar(r, mios = {}) {
+export function combinar(r, mios = {}, lengua = "es") {
   const e = mios.ediciones ?? {}, est = r.estimado ?? {};
   const valor = k => e[k] ?? r[k] ?? null;
   const c = { ...r, ...e, mios, favorita: !!mios.favorita, archivada: !!mios.archivada };
@@ -113,8 +150,12 @@ export function combinar(r, mios = {}) {
     m === "sin_foto" ? !mios.foto :
     m === "foto_dudosa" ? !mios.foto && !mios.revisada : !mios.revisada);
   const ing = e.ingredientes ? e.ingredientes.map(i => i.nombre) : (r.ingredientes ?? []).map(i => i.nombre ?? i);
-  c.busqueda = normal([c.titulo, c.autor, TIPOS[c.tipo_plato], c.cocina && `cocina ${COCINAS[c.cocina]}`, ...(c.etiquetas ?? []), ...c.sana.map(k => NUTRICION[k][0]), ...ing].join(" "));
+  // Se puede buscar en los dos idiomas, se vea en el que se vea.
+  const nombres = [TIPOS[c.tipo_plato], COCINAS[c.cocina], ...(c.etiquetas ?? []), ...c.sana.map(k => NUTRICION[k][0])].filter(Boolean);
+  c.busqueda = normal([c.titulo, c.autor, c.cocina && "cocina", ...nombres, ...ing,
+    r.en?.titulo, ...(r.en?.ingredientes ?? []).map(i => i.nombre ?? i), ...nombres.map(n => tx(n, {}, "en"))].join(" "));
   c.ultima = (mios.cocinados ?? []).reduce((u, x) => x.fecha > u ? x.fecha : u, "");
+  if (lengua === "en") { if (r.en) traducir(c, r); else c.sin_traducir = true; }
   return c;
 }
 
@@ -156,18 +197,18 @@ export function puntuar(r, fecha) {
   const motivos = [], t = temporada(fecha);
   let p = 0;
   if (r.temporada.length) {
-    if (r.temporada.includes(t)) { p += 3; if (r.temporada.length < 4) motivos.push(`Va bien en ${NOMBRE_TEMPORADA[t]}`); } else p -= 2;
+    if (r.temporada.includes(t)) { p += 3; if (r.temporada.length < 4) motivos.push(tx("Va bien en {t}", { t: tx(NOMBRE_TEMPORADA[t]) })); } else p -= 2;
   }
-  if (r.favorita) { p += 2; motivos.push("Es de tus favoritas"); }
-  if (r.mios.valoracion) { p += r.mios.valoracion - 3; if (r.mios.valoracion >= 4) motivos.push(`Le diste un ${r.mios.valoracion} de 5`); }
-  if (!r.ultima) { p += 1.5; motivos.push("Aún no la has cocinado"); } else {
+  if (r.favorita) { p += 2; motivos.push(tx("Es de tus favoritas")); }
+  if (r.mios.valoracion) { p += r.mios.valoracion - 3; if (r.mios.valoracion >= 4) motivos.push(tx("Le diste un {n} de 5", { n: r.mios.valoracion })); }
+  if (!r.ultima) { p += 1.5; motivos.push(tx("Aún no la has cocinado")); } else {
     const d = dias(r.ultima, fecha);
     if (d < 14) p -= 6;
     else if (d < 30) p -= 2;
-    else { if (d > 90) p += 1.5; motivos.unshift(`No la cocinas desde hace ${d > 60 ? `${Math.round(d / 30)} meses` : `${d} días`}`); }
+    else { if (d > 90) p += 1.5; motivos.unshift(d > 60 ? tx("No la cocinas desde hace {n} meses", { n: Math.round(d / 30) }) : tx("No la cocinas desde hace {n} días", { n: d })); }
   }
-  if (r.minutos && r.minutos <= 20) motivos.push(`Lista en ${r.minutos} minutos`);
-  return { puntos: p, motivo: motivos[0] ?? "Para variar" };
+  if (r.minutos && r.minutos <= 20) motivos.push(tx("Lista en {n} minutos", { n: r.minutos }));
+  return { puntos: p, motivo: motivos[0] ?? tx("Para variar") };
 }
 
 /** Tres propuestas, de tipos distintos si se puede. `vistas` evita repetir al pedir otras. */

@@ -1,5 +1,6 @@
 import { avisar, h, icono } from "./dom.js";
 import { alCambiar, estado, iniciar, sincronizar } from "./datos.js";
+import { idioma, tx } from "./idioma.js";
 import { porRevisar, soltarPantalla, vistaEditar, vistaHoy, vistaLibro, vistaReceta, vistaRevisar } from "./vistas.js";
 import { tocaRespaldo, vistaAyuda, vistaConectar } from "./ajustes.js";
 
@@ -16,12 +17,14 @@ const ruta = () => {
 function pintarMenu() {
   const { nombre } = ruta(), n = porRevisar().length;
   menu.hidden = !estado.conexion || nombre === "editar";
-  menu.replaceChildren(...SECCIONES.map(([k, t, i]) => h("a", { href: `#${k}`, "aria-current": k === nombre && "page" }, icono(i ?? k), t,
+  menu.replaceChildren(...SECCIONES.map(([k, t, i]) => h("a", { href: `#${k}`, "aria-current": k === nombre && "page" }, icono(i ?? k), tx(t),
     k === "revisar" && n > 0 && h("span.globo", null, n))));
 }
 
 async function pintar({ mantener = false } = {}) {
   const mio = ++turno, r = ruta();
+  document.documentElement.lang = idioma();
+  menu.setAttribute("aria-label", tx("Secciones"));
   let nueva;
   if (!estado.conexion) nueva = vistaConectar();
   else if (r.nombre === "receta") nueva = await vistaReceta(r.codigo, () => pintar({ mantener: true }));
@@ -41,6 +44,7 @@ addEventListener("hashchange", () => {
   if (/^#(receta|editar)-/.test(location.hash)) delete altura[location.hash];
   pintar().then(() => { actual = location.hash; });
 });
+addEventListener("idioma", () => pintar({ mantener: true }));
 addEventListener("online", sincronizar);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && Date.now() - (estado.actualizado ?? 0) > 60000) sincronizar();
@@ -51,7 +55,7 @@ alCambiar(() => {
   pintarMenu();
   if (estado.sincronizando) return;
   const n = estado.recetas.length;
-  if (habia && n > habia) avisar(n - habia === 1 ? "1 receta nueva" : `${n - habia} recetas nuevas`);
+  if (habia && n > habia) avisar(n - habia === 1 ? tx("1 receta nueva") : tx("{n} recetas nuevas", { n: n - habia }));
   const cambia = n !== habia;
   habia = n;
   // No se repinta mientras escribes ni si no hay nada nuevo que enseñar.
@@ -63,13 +67,13 @@ alCambiar(() => {
 try {
   await iniciar();
 } catch {
-  avisar("El iPhone no deja guardar datos. Comprueba que no estás en navegación privada.");
+  avisar(tx("El iPhone no deja guardar datos. Comprueba que no estás en navegación privada."));
 }
 habia = estado.recetas.length;
 await pintar();
 actual = location.hash;
 if (estado.conexion) {
   sincronizar();
-  tocaRespaldo().then(s => s && avisar("Hace más de tres meses de tu última copia. Descárgala en Ayuda."));
+  tocaRespaldo().then(s => s && avisar(tx("Hace más de tres meses de tu última copia. Descárgala en Ayuda.")));
 }
 navigator.serviceWorker?.register("sw.js").catch(() => {});

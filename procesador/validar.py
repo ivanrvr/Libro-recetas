@@ -103,6 +103,18 @@ def _plato(v):
     return {"x": round(x), "y": round(y), "ancho": round(ancho), "alto": round(alto)}
 
 
+def _ingles(v, r):
+    """Traducción al inglés. Solo vale si encaja pieza a pieza con el original; si no, la receta entra en español."""
+    if not isinstance(v, dict) or not (titulo := _texto(v.get("titulo"))):
+        return None
+    ingredientes = [i for x in (v.get("ingredientes") if isinstance(v.get("ingredientes"), list) else []) if (i := _ingrediente(x))]
+    pasos, dudas = _lista_textos(v.get("pasos")), _lista_textos(v.get("dudas"))
+    if len(ingredientes) != len(r["ingredientes"]) or len(pasos) != len(r["pasos"]):
+        return None
+    return {"titulo": titulo, "ingredientes": [{"nombre": i["nombre"], "unidad": i["unidad"]} for i in ingredientes],
+            "pasos": pasos, "dudas": dudas}
+
+
 def _ingrediente(v):
     if isinstance(v, str):
         v = {"nombre": v}
@@ -162,6 +174,7 @@ def validar(datos, codigo: str) -> dict:
         descripcion_original=_texto(r.get("descripcion_original")),
         foto_verificada=r.get("foto_verificada") is True,
     )
+    r["en"] = _ingles(r.get("en"), r)
     r["nutricion"] = _nutricion(r.get("nutricion"), r["ingredientes"])
     if not r["ingredientes"] and not r["pasos"]:
         raise EntradaInvalida("No hay ingredientes ni pasos. Si el vídeo no es una receta, usa «es_receta»: false.")

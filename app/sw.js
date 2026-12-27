@@ -1,7 +1,7 @@
 // Guarda la app para abrirla sin conexión. Las recetas se guardan aparte (js/almacen.js).
-const CACHE = "libro-v5";
+const CACHE = "libro-v6";
 const ARCHIVOS = ["./", "manifest.webmanifest", "css/estilos.css", "fuentes/gabarito.woff2", "iconos/icono-192.png",
-  "js/app.js", "js/vistas.js", "js/ajustes.js", "js/datos.js", "js/github.js", "js/almacen.js", "js/logica.js", "js/dom.js",
+  "js/app.js", "js/vistas.js", "js/ajustes.js", "js/datos.js", "js/github.js", "js/almacen.js", "js/logica.js", "js/dom.js", "js/idioma.js", "js/en.js",
   "muse/formato.txt", "muse/1-prueba.txt", "muse/2-tanda.txt", "muse/3-semanal.txt"];
 
 self.addEventListener("install", e => e.waitUntil(

@@ -1,6 +1,7 @@
 // Estado de la app: qué hay en GitHub, qué hay en el iPhone y qué falta por enviar.
 import * as almacen from "./almacen.js";
 import { GitHub, ErrorGitHub } from "./github.js";
+import { idioma, ponerIdioma } from "./idioma.js";
 import { aplicar, combinar } from "./logica.js";
 
 export const estado = {
@@ -15,8 +16,13 @@ let api = null;
 function recomponer() {
   const mios = { ...estado.mios };
   for (const op of estado.pendientes) mios[op.codigo] = aplicar(mios[op.codigo], op);
-  estado.recetas = estado.indice.map(r => combinar(r, mios[r.codigo]));
+  estado.recetas = estado.indice.map(r => combinar(r, mios[r.codigo], idioma()));
   estado.misDatos = mios;
+}
+
+export function cambiarIdioma(i) {
+  ponerIdioma(i);
+  recomponer();
 }
 
 export async function iniciar() {
@@ -117,7 +123,7 @@ export async function abrirReceta(codigo) {
   const resumen = estado.indice.find(r => r.codigo === codigo);
   const sha = estado.arbol[`recetas/${codigo}.json`];
   if (!resumen || !sha) return null;
-  return { ...combinar({ ...await json(sha), revisar: resumen.revisar }, estado.misDatos[codigo]), codigo };
+  return { ...combinar({ ...await json(sha), revisar: resumen.revisar }, estado.misDatos[codigo], idioma()), codigo };
 }
 
 const urls = new Map();

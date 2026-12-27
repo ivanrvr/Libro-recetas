@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ETIQUETAS, etiquetasNutricion, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, medida, puntuar, sugerir, temporada, textoReceta } from "../app/js/logica.js";
+import { EN } from "../app/js/en.js";
+import { ponerIdioma } from "../app/js/idioma.js";
+import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, etiquetasNutricion, aplicar, combinar, enOriginal, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, medida, puntuar, sugerir, temporada, textoReceta } from "../app/js/logica.js";
 
 const base = (codigo, mas = {}, mios) => combinar({
   codigo, titulo: `Plato ${codigo}`, autor: "x", raciones: null, minutos: null, tipo_plato: null, etiquetas: [],
@@ -146,4 +148,50 @@ test("medidas legibles", () => {
   assert.equal(medida({ cantidad: 1.5, unidad: "unidad" }, 2), "3");
   assert.equal(medida({ cantidad: 2, unidad: "dientes" }), "2 dientes");
   assert.equal(medida({ cantidad: null, unidad: null }), "");
+});
+
+const BILINGUE = { codigo: "A", titulo: "Mejillones", autor: "x", raciones: 4, etiquetas: ["horno"], cocina: "espanola", tipo_plato: "pescado", estimado: {}, revisar: [],
+  ingredientes: [{ cantidad: 1.2, unidad: "kg", nombre: "mejillones" }, { cantidad: 2, unidad: "dientes", nombre: "ajo" }], pasos: ["Cocer.", "Servir."], dudas: ["¿Sal?"],
+  en: { titulo: "Mussels", ingredientes: [{ nombre: "mussels", unidad: "kg" }, { nombre: "garlic", unidad: "cloves" }], pasos: ["Steam.", "Serve."], dudas: ["Salt?"] } };
+
+test("inglés: traduce, respeta lo tuyo y se busca en ambos idiomas", () => {
+  const es = combinar(BILINGUE), en = combinar(BILINGUE, {}, "en");
+  assert.equal(es.titulo, "Mejillones"); assert.equal(es.original, undefined);
+  assert.deepEqual([en.titulo, en.ingredientes[1].nombre, en.ingredientes[1].unidad, en.pasos, en.dudas], ["Mussels", "garlic", "cloves", ["Steam.", "Serve."], ["Salt?"]]);
+  for (const texto of ["mussels", "ajo", "fish", "spanish oven"]) for (const r of [es, en]) assert.equal(filtrar([r], { texto }).length, 1, texto);
+  const mia = combinar(BILINGUE, { ediciones: { titulo: "Los de casa", pasos: ["Servir.", "Mi truco."], ingredientes: [{ cantidad: 1, unidad: "cucharada", nombre: "perejil" }, BILINGUE.ingredientes[0]] } }, "en");
+  assert.equal(mia.titulo, "Los de casa"); assert.deepEqual(mia.pasos, ["Serve.", "Mi truco."]);
+  assert.deepEqual(mia.ingredientes.map(i => [i.unidad, i.nombre]), [["tbsp", "perejil"], ["kg", "mussels"]]);
+  assert.equal(combinar({ ...BILINGUE, en: null }, {}, "en").sin_traducir, true);
+});
+
+test("inglés: corregir solo guarda lo que tocas", () => {
+  const r = combinar(BILINGUE, {}, "en");
+  const nuevo = { titulo: r.titulo, pasos: ["Steam.", "Serve hot."], ingredientes: r.ingredientes.map(i => ({ ...i })) };
+  const o = enOriginal(r, nuevo);
+  assert.equal(o.titulo, "Mejillones"); assert.deepEqual(o.pasos, ["Cocer.", "Serve hot."]); assert.deepEqual(o.ingredientes, BILINGUE.ingredientes);
+});
+
+test("inglés: mensaje compartido y decimales", () => {
+  ponerIdioma("en");
+  try {
+    assert.equal(textoReceta(combinar(BILINGUE, {}, "en")), "Mussels\n4 servings\n\nINGREDIENTS\n• 1.2 kg mussels\n• 2 cloves garlic\n\nMETHOD\n1. Steam.\n2. Serve.\n\nOriginal video:".replace("\n\nOriginal video:", ""));
+    assert.equal(puntuar(base("Z", { estimado: { temporada: ["otono"] } }), "2026-10-10").motivo, "Good for autumn");
+  } finally { ponerIdioma("es"); }
+});
+
+test("no falta ninguna traducción", async () => {
+  const { readFile, readdir } = await import("node:fs/promises");
+  const faltan = new Set([TIPOS, COCINAS].flatMap(Object.values).concat(Object.keys(ETIQUETAS), Object.values(ETIQUETAS).flat(), Object.values(NUTRICION).map(n => n[0]), "Mis etiquetas"));
+  const carpeta = new URL("../app/js/", import.meta.url);
+  for (const f of await readdir(carpeta)) {
+    if (["en.js", "idioma.js"].includes(f)) continue;
+    const s = await readFile(new URL(f, carpeta), "utf8");
+    for (const m of s.matchAll(/tx\(([^()]*)/g)) for (const t of m[1].split("{ ")[0].concat(m[1].includes('"{') ? m[1] : "").matchAll(/"([^"]+)"/g)) if (t[1] !== "en") faltan.add(t[1]);
+    for (const m of s.matchAll(/new Error(?:GitHub)?\("([^"]+)"/g)) faltan.add(m[1]);
+    for (const m of s.matchAll(/^ {2}(?:40[134]|429): "([^"]+)"/gm)) faltan.add(m[1]);
+  }
+  for (const k of Object.keys(EN)) faltan.delete(k);
+  assert.deepEqual([...faltan], []);
+  for (const [k, v] of Object.entries(EN)) assert.deepEqual((v.match(/\{\w+\}/g) ?? []).sort(), (k.match(/\{\w+\}/g) ?? []).sort(), k);
 });
