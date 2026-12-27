@@ -64,6 +64,21 @@ export function escalar(cantidad, factor) {
   return partes.length <= 2 && partes.every(n => n !== null) ? partes.map(n => formatear(n * factor)).join("–") : cantidad;
 }
 
+/** Cantidad y unidad para leer: «1½», no «1½ unidad». */
+export const medida = (i, factor = 1) => [escalar(i.cantidad, factor), /^(unidad(es)?|uds?\.?)$/i.test(i.unidad ?? "") ? null : i.unidad].filter(Boolean).join(" ");
+
+/* ---------- Compartir ---------- */
+/** La receta como mensaje, con las raciones que se ven en pantalla. No incluye notas ni otros datos tuyos. */
+export function textoReceta(r, raciones = r.raciones) {
+  const f = r.raciones && raciones ? raciones / r.raciones : 1;
+  const datos = [raciones && `${r.raciones_estimado && raciones > 1 ? "unas " : ""}${raciones} ${raciones === 1 ? "ración" : "raciones"}`, r.minutos && `${r.minutos_estimado ? "unos " : ""}${r.minutos} min`].filter(Boolean);
+  const partes = [[r.titulo, datos.join(" · ")].filter(Boolean).join("\n")];
+  if (r.ingredientes.length) partes.push(["INGREDIENTES", ...r.ingredientes.map(i => `• ${`${medida(i, f)} ${i.nombre}`.trim()}`)].join("\n"));
+  if (r.pasos.length) partes.push(["PASOS", ...r.pasos.map((p, n) => `${n + 1}. ${p}`)].join("\n"));
+  if (r.enlace) partes.push(`Vídeo original${r.autor ? ` de @${r.autor}` : ""}:\n${r.enlace}`);
+  return partes.join("\n\n");
+}
+
 /* ---------- Mis datos ---------- */
 /** Aplica un cambio pendiente sobre lo guardado, sin perder campos desconocidos. */
 export function aplicar(mios, op) {

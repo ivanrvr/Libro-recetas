@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ETIQUETAS, etiquetasNutricion, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, puntuar, sugerir, temporada } from "../app/js/logica.js";
+import { ETIQUETAS, etiquetasNutricion, aplicar, combinar, encuadre, enLibro, filtrosDisponibles, escalar, filtrar, formatear, hoy, medida, puntuar, sugerir, temporada, textoReceta } from "../app/js/logica.js";
 
 const base = (codigo, mas = {}, mios) => combinar({
   codigo, titulo: `Plato ${codigo}`, autor: "x", raciones: null, minutos: null, tipo_plato: null, etiquetas: [],
@@ -120,4 +120,30 @@ test("la nutrición sigue a tus raciones y tus correcciones", () => {
   const rs = [base("A", { nutricion }), base("B")];
   assert.deepEqual(filtrar(rs, { sana: ["fit", "grasa"] }).map(x => x.codigo), ["A"]);
   assert.deepEqual(sugerir(rs, { fit: true }).map(x => x.receta.codigo), ["A"]);
+});
+
+test("texto para compartir: raciones, autoría y nada personal", () => {
+  const r = base("A", { titulo: "Mejillones", raciones: 4, enlace: "https://www.instagram.com/reel/A/", autor: "chef",
+    ingredientes: [{ cantidad: 1, unidad: "kg", nombre: "mejillones" }, { cantidad: null, unidad: null, nombre: "sal" }], pasos: ["Cocer.", "Servir."] },
+  { notas: "secreto", favorita: true });
+  assert.equal(textoReceta(r, 2), `Mejillones
+2 raciones · unos 30 min
+
+INGREDIENTES
+• ½ kg mejillones
+• sal
+
+PASOS
+1. Cocer.
+2. Servir.
+
+Vídeo original de @chef:
+https://www.instagram.com/reel/A/`);
+  assert.ok(!textoReceta(r).includes("secreto"));
+});
+
+test("medidas legibles", () => {
+  assert.equal(medida({ cantidad: 1.5, unidad: "unidad" }, 2), "3");
+  assert.equal(medida({ cantidad: 2, unidad: "dientes" }), "2 dientes");
+  assert.equal(medida({ cantidad: null, unidad: null }), "");
 });

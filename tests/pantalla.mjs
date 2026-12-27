@@ -149,6 +149,13 @@ try {
   await p.locator(".columnas").scrollIntoViewIfNeeded();
   await p.evaluate(() => document.querySelector(".columnas").scrollIntoView());
   await foto(p, "4-ingredientes");
+  await p.evaluate(() => { navigator.share = async d => { window.compartido = d; }; });
+  await p.getByRole("button", { name: "Compartir" }).click();
+  const enviado = await p.evaluate(() => window.compartido);
+  assert.deepEqual(Object.keys(enviado), ["text"]);
+  assert.match(enviado.text, /^Mejillones en salsa\n8 raciones[\s\S]*• 2 kg mejillones[\s\S]*1\. Cocer[\s\S]*@cocina_de_prueba:\nhttps:/);
+  await p.evaluate(() => scrollTo(0, 260));
+  await foto(p, "4b-compartir");
   conflictos = 2;
   await p.getByRole("button", { name: "Favorita" }).click();
   await p.getByRole("button", { name: "La he cocinado" }).click();
@@ -209,7 +216,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v3")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v4")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);

@@ -1,6 +1,6 @@
 import { avisar, h, icono } from "./dom.js";
 import { abrirReceta, cambiar, estado, foto, ponerFoto } from "./datos.js";
-import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, encuadre, enLibro, escalar, filtrar, filtrosDisponibles, hoy, normal, sugerir } from "./logica.js";
+import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, encuadre, enLibro, filtrar, filtrosDisponibles, hoy, medida, normal, sugerir, textoReceta } from "./logica.js";
 
 export const MOTIVOS = {
   sin_foto: "Le falta la foto", foto_dudosa: "La foto quizá no muestra el plato", sin_ingredientes: "Sin ingredientes",
@@ -182,8 +182,8 @@ export async function vistaReceta(codigo, repintar) {
     const f = r.raciones ? raciones / r.raciones : 1;
     cuantas.textContent = raciones === 1 ? "1 ración" : `${raciones} raciones`;
     ingredientes.replaceChildren(...r.ingredientes.map((i, n) => {
-      const c = escalar(i.cantidad, f);
-      return h("li", null, marcable(`i${n}`, (c || i.unidad) && h("b", null, [c, i.unidad].filter(Boolean).join(" "), " "), i.nombre));
+      const m = medida(i, f);
+      return h("li", null, marcable(`i${n}`, m && h("b", null, m, " "), i.nombre));
     }));
   };
   pintarIngredientes();
@@ -210,7 +210,8 @@ export async function vistaReceta(codigo, repintar) {
         (r.etiquetas ?? []).map(e => h("button", { type: "button", onclick: () => verEnLibro({ etiquetas: [e] }) }, e))),
       h("div.acciones", null,
         h("button.boton", { type: "button", onclick: () => guardar({ cocinado: { id: crypto.randomUUID(), fecha: hoy() } }, "Apuntado en tu historial") }, "La he cocinado"),
-        h("button.redondo", { type: "button", "aria-pressed": String(r.favorita), "aria-label": "Favorita", onclick: () => guardar({ cambios: { favorita: !r.favorita } }) }, icono("corazon")))),
+        h("button.redondo", { type: "button", "aria-pressed": String(r.favorita), "aria-label": "Favorita", onclick: () => guardar({ cambios: { favorita: !r.favorita } }) }, icono("corazon")),
+        h("button.redondo", { type: "button", "aria-label": "Compartir", onclick: () => compartir(textoReceta(r, raciones)) }, icono("compartir")))),
     r.motivos.length > 0 && h("aside.revision", null, h("p", null, r.motivos.map(m => MOTIVOS[m] ?? m).join(". "), "."),
       h("div.acciones", null, h("label.boton.suave", { for: "archivo-foto" }, "Poner mi foto"),
         !r.motivos.includes("sin_foto") && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { revisada: true } }, "Dada por buena") }, "Está bien así"))),
@@ -247,6 +248,15 @@ export async function vistaReceta(codigo, repintar) {
         r.mios.foto && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { foto: false } }, "Foto del vídeo recuperada") }, "Usar la del vídeo"),
         h("a.boton.suave", { href: `#editar-${codigo}` }, "Corregir"),
         h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { archivada: !r.archivada } }, r.archivada ? "De vuelta en el libro" : "Archivada. No se ha borrado nada.") }, r.archivada ? "Recuperar" : "Archivar"))));
+}
+async function compartir(text) {
+  try {
+    if (navigator.share) return await navigator.share({ text });
+    await navigator.clipboard.writeText(text);
+    avisar("Receta copiada. Pégala en un mensaje.");
+  } catch (e) {
+    if (e.name !== "AbortError") avisar("No se ha podido compartir. Inténtalo otra vez.");
+  }
 }
 const volver = () => h("button.volver", { type: "button", "aria-label": "Volver", onclick: () => history.length > 1 ? history.back() : (location.hash = "#libro") }, icono("atras"));
 
