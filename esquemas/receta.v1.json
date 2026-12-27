@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Receta, formato 1",
+  "type": "object",
+  "required": [
+    "esquema",
+    "codigo",
+    "titulo",
+    "ingredientes",
+    "pasos"
+  ],
+  "properties": {
+    "esquema": {
+      "const": 1
+    },
+    "codigo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{5,40}$"
+    },
+    "titulo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "autor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Usuario de Instagram, sin @"
+    },
+    "enlace": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "raciones": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "minutos": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "tipo_plato": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ingredientes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "properties": {
+          "cantidad": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "unidad": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nombre": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fuente": {
+            "enum": [
+              "descripcion",
+              "audio",
+              "pantalla",
+              null
+            ]
+          }
+        }
+      }
+    },
+    "pasos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dudas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "descripcion_original": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "foto_verificada": {
+      "type": "boolean",
+      "description": "La imagen muestra el plato terminado"
+    }
+  },
+  "additionalProperties": true
+}

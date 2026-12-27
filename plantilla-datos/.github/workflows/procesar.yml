@@ -1,0 +1,57 @@
+# Va en el repositorio PRIVADO de datos: .github/workflows/procesar.yml
+name: Procesar recetas
+on:
+  push:
+    branches: [main]
+    paths: ["entrada/**", ".github/workflows/procesar.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: procesar
+  cancel-in-progress: false
+env:
+  # Versión del procesador. Se cambia a mano, después de leer las novedades.
+  VERSION: v1.0.0
+jobs:
+  procesar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: datos
+      - uses: actions/checkout@v7
+        with:
+          repository: ivanrvr/Libro-recetas
+          ref: ${{ env.VERSION }}
+          path: codigo
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet -r codigo/procesador/requirements.txt
+      - name: Guardar un punto de retorno antes de migrar
+        run: |
+          cd codigo
+          if [ "$(python -m procesador ../datos --hay-que-migrar)" = "si" ]; then
+            cd ../datos
+            etiqueta="antes-de-migrar-$(date -u +%Y%m%d-%H%M%S)"
+            git tag "$etiqueta" && git push origin "$etiqueta"
+          fi
+      - name: Validar y ordenar
+        run: cd codigo && python -m procesador ../datos
+      - name: Guardar
+        run: |
+          cd datos
+          git config user.name "Libro de recetas"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit -qm "Procesar recetas recibidas"
+          for intento in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

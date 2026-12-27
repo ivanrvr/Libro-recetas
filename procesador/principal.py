@@ -1,0 +1,164 @@
+"""Recorre entrada/, publica lo válido y aparta lo que falla.
+
+Una entrada solo se borra cuando su resultado ya está escrito. Si el proceso se
+interrumpe, la siguiente ejecución continúa. Nunca toca mis-datos/.
+"""
+from datetime import date
+from pathlib import Path
+
+from . import fotos, indice
+from .formato import CODIGO, ESQUEMA, EntradaInvalida, escribir, escribir_bytes, leer
+from .migraciones import migrar, version
+from .validar import validar
+
+SUFIJOS_FOTO = (".foto.txt", ".jpg.b64", ".jpg", ".jpeg", ".png", ".webp")
+
+
+def _leer_receta(ruta):
+    try:
+        return leer(ruta)
+    except (ValueError, UnicodeDecodeError) as e:
+        raise EntradaInvalida(f"No es un JSON válido: {e}") from None
+
+
+def _codigo_foto(ruta):
+    for s in SUFIJOS_FOTO:
+        if ruta.name.lower().endswith(s):
+            return ruta.name[:-len(s)]
+    return None
+
+
+def _archivos(carpeta):
+    if not carpeta.is_dir():
+        return []
+    return sorted(p for p in carpeta.iterdir()
+                  if p.is_file() and not p.is_symlink() and not p.name.startswith("."))
+
+
+def hay_que_migrar(base: Path) -> bool:
+    for ruta in (base / "recetas").glob("*.json"):
+        try:
+            if version(leer(ruta)) < ESQUEMA:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+class _Tanda:
+    def __init__(self, base):
+        self.base, self.entrada = base, base / "entrada"
+        self.errores = self.entrada / "errores"
+        self.cuenta = {"recetas": 0, "fotos": 0, "descartadas": 0, "errores": 0, "migradas": 0}
+        ruta = base / "procesados.json"
+        try:
+            previo = leer(ruta) if ruta.exists() else {}
+        except ValueError:
+            previo = {}
+        previo = previo if isinstance(previo, dict) else {}
+        self.total = previo.get("total_coleccion")
+        vistos = previo.get("codigos")
+        self.codigos = dict(vistos) if isinstance(vistos, dict) else {}
+
+    def apartar(self, ruta, motivo):
+        self.cuenta["errores"] += 1
+        self.errores.mkdir(parents=True, exist_ok=True)
+        escribir_bytes(self.errores / f"{ruta.name}.motivo.txt", f"{motivo}\n".encode())
+        ruta.replace(self.errores / ruta.name)
+
+    def limpiar_error(self, *nombres):
+        for n in nombres:
+            for r in (self.errores / n, self.errores / f"{n}.motivo.txt"):
+                r.unlink(missing_ok=True)
+
+    def migrar_existentes(self):
+        for ruta in sorted((self.base / "recetas").glob("*.json")):
+            try:
+                r = leer(ruta)
+                if version(r) >= ESQUEMA:
+                    continue
+                nueva = {**validar(migrar(r), ruta.stem), "agregada": r.get("agregada") or date.today().isoformat()}
+            except ValueError as e:
+                print(f"Aviso: recetas/{ruta.name} se deja como estaba: {e}")
+                continue
+            self.cuenta["migradas"] += escribir(ruta, nueva)
+
+    def miniaturas_que_faltan(self):
+        for ruta in sorted((self.base / "fotos").glob("*.jpg")):
+            mini = self.base / "fotos" / "mini" / ruta.name
+            if not mini.exists() and CODIGO.match(ruta.stem):
+                try:
+                    escribir_bytes(mini, fotos.preparar(ruta.read_bytes())[1])
+                except EntradaInvalida as e:
+                    print(f"Aviso: fotos/{ruta.name}: {e}")
+
+    def receta(self, ruta):
+        codigo = ruta.stem
+        r = validar(_leer_receta(ruta), codigo)
+        destino = self.base / "recetas" / ruta.name
+        if not r["es_receta"]:
+            # Un descarte nunca borra una receta que ya está en el libro.
+            if not destino.exists():
+                self.codigos[codigo] = "no_receta"
+                self.cuenta["descartadas"] += 1
+            ruta.unlink()
+        else:
+            previa = leer(destino) if destino.exists() else {}
+            r["agregada"] = previa.get("agregada") or date.today().isoformat()
+            escribir(destino, r)
+            self.cuenta["recetas"] += 1
+            ruta.unlink()
+        self.limpiar_error(ruta.name)
+
+    def foto(self, ruta, codigo):
+        if not CODIGO.match(codigo):
+            raise EntradaInvalida("El nombre de la foto no es un código de Instagram válido.")
+        if not (self.base / "recetas" / f"{codigo}.json").exists():
+            if self.codigos.get(codigo) == "no_receta":
+                ruta.unlink()
+            return  # La receta puede llegar después: la foto espera.
+        if ruta.name.lower().endswith((".txt", ".b64")):
+            datos = fotos.desde_base64(ruta.read_text(encoding="utf-8", errors="replace"))
+        else:
+            datos = ruta.read_bytes()
+        grande, mini = fotos.preparar(datos)
+        escribir_bytes(self.base / "fotos" / "mini" / f"{codigo}.jpg", mini)
+        escribir_bytes(self.base / "fotos" / f"{codigo}.jpg", grande)
+        self.cuenta["fotos"] += 1
+        ruta.unlink()
+        self.limpiar_error(*(codigo + s for s in SUFIJOS_FOTO))
+
+    def estado(self, ruta):
+        total = _leer_receta(ruta)
+        total = total.get("total_coleccion") if isinstance(total, dict) else None
+        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
+            self.total = total
+        ruta.unlink()
+
+    def guardar_procesados(self):
+        for ruta in (self.base / "recetas").glob("*.json"):
+            self.codigos[ruta.stem] = "receta"
+        escribir(self.base / "procesados.json", {
+            "esquema": 1, "total_coleccion": self.total, "codigos": dict(sorted(self.codigos.items()))})
+
+
+def procesar(base: Path) -> dict:
+    t = _Tanda(base)
+    t.migrar_existentes()
+    archivos = _archivos(t.entrada)
+    for ruta in archivos:  # Primero las recetas; las fotos dependen de ellas.
+        if ruta.suffix.lower() == ".json":
+            try:
+                t.estado(ruta) if ruta.name == "estado.json" else t.receta(ruta)
+            except EntradaInvalida as e:
+                t.apartar(ruta, e)
+    for ruta in archivos:
+        if ruta.exists() and (codigo := _codigo_foto(ruta)):
+            try:
+                t.foto(ruta, codigo)
+            except EntradaInvalida as e:
+                t.apartar(ruta, e)
+    t.miniaturas_que_faltan()
+    t.guardar_procesados()
+    indice.construir(base)
+    return t.cuenta

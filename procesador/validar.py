@@ -1,0 +1,123 @@
+"""Convierte lo que escribe Muse en una receta limpia, sin inventar datos."""
+import json
+import re
+import unicodedata
+from functools import lru_cache
+from pathlib import Path
+
+import jsonschema
+
+from .formato import CODIGO, TEMPORADAS, TIPOS, EntradaInvalida
+from .migraciones import migrar
+
+VACIOS = {"", "null", "none", "n/a", "no indicado", "no indicada", "no especificado", "desconocido"}
+ENLACE = re.compile(r"^https://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)")
+FUENTES = {"descripcion", "audio", "pantalla"}
+
+
+@lru_cache
+def _esquema():
+    ruta = Path(__file__).parent.parent / "esquemas" / "receta.v2.json"
+    return jsonschema.Draft202012Validator(json.loads(ruta.read_text(encoding="utf-8")))
+
+
+def _clave(texto):
+    t = unicodedata.normalize("NFD", str(texto)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z]+", "_", t).strip("_")
+
+
+def _texto(v):
+    if v is None or isinstance(v, (dict, list, bool)):
+        return None
+    t = str(v).strip()
+    return None if t.lower() in VACIOS else t
+
+
+def _entero(v):
+    """Acepta 4, "4" o "4 personas". No adivina rangos como "4-6"."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return round(v) if 0 < v < 100000 else None
+    m = re.fullmatch(r"\s*(\d{1,5})\s*(?:min\w*\.?|personas?|raciones|porciones|comensales|unidades)?\s*", str(v), re.I)
+    return int(m[1]) or None if m else None
+
+
+def _cantidad(v):
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v if v > 0 else None
+    return _texto(v)
+
+
+def _lista_textos(v):
+    if isinstance(v, str):
+        v = [v]
+    if not isinstance(v, list):
+        return []
+    return [t for x in v if (t := _texto(x.get("texto") if isinstance(x, dict) else x))]
+
+
+def _tipo(v):
+    return k if (k := _clave(v or "")) in TIPOS else None
+
+
+def _ingrediente(v):
+    if isinstance(v, str):
+        v = {"nombre": v}
+    if not isinstance(v, dict) or not (nombre := _texto(v.get("nombre"))):
+        return None
+    fuente = _clave(v.get("fuente") or "")
+    return {**v, "cantidad": _cantidad(v.get("cantidad")), "unidad": _texto(v.get("unidad")),
+            "nombre": nombre, "fuente": fuente if fuente in FUENTES else None}
+
+
+def validar(datos, codigo: str) -> dict:
+    """Devuelve la receta en el formato actual o lanza EntradaInvalida."""
+    if not isinstance(datos, dict):
+        raise EntradaInvalida("El archivo debe contener un único objeto JSON.")
+    if not CODIGO.match(codigo):
+        raise EntradaInvalida(f"El nombre del archivo no es un código de Instagram válido: {codigo!r}")
+    if datos.get("codigo") != codigo:
+        raise EntradaInvalida(f"El campo «codigo» ({datos.get('codigo')!r}) no coincide con el nombre del archivo.")
+
+    r = migrar(datos)
+    if r.get("es_receta") is False:
+        return {"esquema": r["esquema"], "codigo": codigo, "es_receta": False,
+                "titulo": _texto(r.get("titulo")), "motivo": _texto(r.get("motivo"))}
+
+    titulo = _texto(r.get("titulo"))
+    if not titulo:
+        raise EntradaInvalida("Falta el título.")
+    enlace = _texto(r.get("enlace")) or f"https://www.instagram.com/reel/{codigo}/"
+    m = ENLACE.match(enlace)
+    if not m or m[1] != codigo:
+        raise EntradaInvalida(f"El enlace no corresponde a este vídeo: {enlace}")
+
+    est = r.get("estimado") if isinstance(r.get("estimado"), dict) else {}
+    dudas = _lista_textos(r.get("dudas"))
+    tipo_original = _texto(r.get("tipo_plato"))
+    if tipo_original and not _tipo(tipo_original):
+        dudas.append(f"Tipo de plato no reconocido: {tipo_original}")
+    temporada = est.get("temporada")
+    temporada = [temporada] if isinstance(temporada, str) else temporada if isinstance(temporada, list) else []
+
+    r.update(
+        codigo=codigo, es_receta=True, titulo=titulo, enlace=enlace,
+        autor=(_texto(r.get("autor")) or "").lstrip("@") or None,
+        raciones=_entero(r.get("raciones")), minutos=_entero(r.get("minutos")), tipo_plato=_tipo(tipo_original),
+        estimado={**est, "raciones": _entero(est.get("raciones")), "minutos": _entero(est.get("minutos")),
+                  "tipo_plato": _tipo(est.get("tipo_plato")),
+                  "temporada": [t for t in TEMPORADAS if t in {_clave(x) for x in temporada}]},
+        etiquetas=list(dict.fromkeys(_lista_textos(r.get("etiquetas")))),
+        ingredientes=[i for x in (r.get("ingredientes") if isinstance(r.get("ingredientes"), list) else [])
+                      if (i := _ingrediente(x))],
+        pasos=_lista_textos(r.get("pasos")), dudas=dudas,
+        descripcion_original=_texto(r.get("descripcion_original")),
+        foto_verificada=r.get("foto_verificada") is True,
+    )
+    if not r["ingredientes"] and not r["pasos"]:
+        raise EntradaInvalida("No hay ingredientes ni pasos. Si el vídeo no es una receta, usa «es_receta»: false.")
+    error = jsonschema.exceptions.best_match(_esquema().iter_errors(r))
+    if error:
+        raise EntradaInvalida(f"{'/'.join(map(str, error.absolute_path)) or 'receta'}: {error.message}")
+    return r

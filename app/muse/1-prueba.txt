@@ -1,0 +1,6 @@
+Haz una prueba con los 5 vídeos más recientes de mi colección «Food» de Instagram, distintos de DhcwPcogkaM, DhX8efOxVPr y Dfh7vOdgNI3. No proceses más ni programes nada.
+
+El conector de GitHub solo acepta texto, así que esta vez guardarás las fotos codificadas en Base64. Si no puedes hacerlo con un programa y a través del conector, para y explícame por qué. No uses la web de GitHub.
+
+Al terminar dime: qué archivos has creado, si la longitud de cada foto coincide, qué ha fallado y qué porcentaje de mi límite semanal has gastado.
+

@@ -1,0 +1,42 @@
+"""Constantes y utilidades del formato de datos."""
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+
+ESQUEMA = 2
+CODIGO = re.compile(r"^[A-Za-z0-9_-]{5,40}$")
+TIPOS = ("entrante", "ensalada", "sopa", "pasta_arroz", "carne", "pescado",
+         "verdura", "huevos", "postre", "desayuno", "picoteo", "salsa", "bebida", "otro")
+TEMPORADAS = ("primavera", "verano", "otono", "invierno")
+
+
+class EntradaInvalida(ValueError):
+    """La entrada no se puede convertir en receta. El mensaje lo lee una persona."""
+
+
+def leer(ruta: Path):
+    return json.loads(ruta.read_text(encoding="utf-8-sig"))
+
+
+def escribir_bytes(ruta: Path, datos: bytes) -> bool:
+    """Escribe de forma atómica y solo si cambia. Devuelve si hubo cambios."""
+    if ruta.exists() and ruta.read_bytes() == datos:
+        return False
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporal = tempfile.mkstemp(dir=ruta.parent, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(datos)
+        os.chmod(temporal, 0o644)
+        os.replace(temporal, ruta)
+    except BaseException:
+        Path(temporal).unlink(missing_ok=True)
+        raise
+    return True
+
+
+def escribir(ruta: Path, valor) -> bool:
+    texto = json.dumps(valor, ensure_ascii=False, indent=2) + "\n"
+    return escribir_bytes(ruta, texto.encode())
