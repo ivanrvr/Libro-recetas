@@ -311,3 +311,31 @@ def test_eliminar_borra_recuerda_y_no_vuelve(tmp_path):
     assert leer(tmp_path, "procesados.json")["codigos"] == {"Codigo_0001": "eliminada", "Codigo_0002": "receta"}
     assert [r["codigo"] for r in leer(tmp_path, "indice.json")["recetas"]] == ["Codigo_0002"]
     assert (tmp_path / "fotos/mini/Codigo_0002.jpg").exists() and mios.read_bytes() == antes
+
+
+def test_encargo_de_fotos(tmp_path):
+    for n in range(1, 6):
+        poner(tmp_path, f"entrada/Codigo_000{n}.json", receta(f"Codigo_000{n}", foto_verificada=False, extra="se conserva"))
+        poner(tmp_path, f"entrada/Codigo_000{n}.jpg", foto())
+    poner(tmp_path, "mis-datos/Codigo_0005.json", {"codigo": "Codigo_0005", "foto": True})
+    procesar(tmp_path)
+    assert not (tmp_path / "encargos").exists()
+    poner(tmp_path, "encargos/fotos.json", {"por_tanda": 3})
+    procesar(tmp_path)
+    cola = lambda: {p["codigo"][-1] for p in leer(tmp_path, "encargos/fotos.json")["pendientes"]}
+    assert cola() == {"1", "2", "3", "4"}
+    antes, vieja = leer(tmp_path, "recetas/Codigo_0001.json"), (tmp_path / "fotos/Codigo_0001.jpg").read_bytes()
+    plato = {"x": 10, "y": 20, "ancho": 50, "alto": 40}
+    poner(tmp_path, "entrada/Codigo_0001.foto.json", {"foto": b64(foto()), "foto_plato": plato})
+    poner(tmp_path, "entrada/Codigo_0002.foto.json", {"foto": None, "motivo": "No sale"})
+    poner(tmp_path, "entrada/Codigo_0003.foto.json", {"foto": b64(foto())[:500], "foto_plato": plato})
+    poner(tmp_path, "entrada/Codigo_9999.foto.json", {"foto": b64(foto()), "foto_plato": plato})
+    assert procesar(tmp_path)["errores"] == 2
+    assert leer(tmp_path, "recetas/Codigo_0001.json") == {**antes, "foto_plato": plato, "foto_verificada": True}
+    assert (tmp_path / "fotos/Codigo_0001.jpg").read_bytes() != vieja
+    assert cola() == {"3", "4"} and leer(tmp_path, "encargos/fotos.json")["por_tanda"] == 3
+    assert leer(tmp_path, "encargos/fotos.json")["sin_plato"] == {"Codigo_0002": "No sale"}
+    assert len(leer(tmp_path, "procesados.json")["codigos"]) == 5
+    poner(tmp_path, "entrada/Codigo_0003.foto.json", {"foto": b64(foto()), "foto_plato": plato})
+    procesar(tmp_path)
+    assert cola() == {"4"} and not list((tmp_path / "entrada/errores").glob("Codigo_0003*"))

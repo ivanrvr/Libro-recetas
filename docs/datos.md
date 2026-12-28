@@ -11,6 +11,9 @@ Son archivos JSON y JPG normales: se pueden leer sin esta app.
 | `mis-datos/CODIGO.json` | App | Tus correcciones, notas, favoritas, valoración e historial |
 | `mis-datos/CODIGO.jpg`, `.mini.jpg` | App | Tu propia foto |
 | `indice.json` | Procesador | Resumen. Se puede regenerar |
+| `encargos/LEEME.md` | Tú | Instrucciones que Muse lee en su tarea programada |
+| `encargos/fotos.json` | Procesador | Recetas que necesitan una foto del plato. `por_tanda` se cambia a mano |
+| `entrada/CODIGO.foto.json` | Muse | Foto nueva para una receta que ya existe; no cambia nada más |
 | `procesados.json` | Procesador | Vídeos ya vistos: `receta`, `no_receta` o `eliminada` |
 
 `CODIGO` es el identificador del vídeo en su enlace de Instagram.
