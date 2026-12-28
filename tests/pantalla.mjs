@@ -233,7 +233,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v7")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v8")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);

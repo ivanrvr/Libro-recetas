@@ -195,3 +195,9 @@ test("no falta ninguna traducción", async () => {
   assert.deepEqual([...faltan], []);
   for (const [k, v] of Object.entries(EN)) assert.deepEqual((v.match(/\{\w+\}/g) ?? []).sort(), (k.match(/\{\w+\}/g) ?? []).sort(), k);
 });
+
+test("faltar cantidades no obliga a revisar, pero el resto sí", () => {
+  const r = combinar({ ...BILINGUE, revisar: ["sin_cantidades"] });
+  assert.deepEqual([r.motivos, r.sinCantidades, enLibro(r)], [[], true, true]);
+  assert.deepEqual(combinar({ ...BILINGUE, revisar: ["foto_dudosa", "sin_cantidades", "sin_pasos"] }).motivos, ["foto_dudosa", "sin_pasos"]);
+});

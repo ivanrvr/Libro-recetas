@@ -33,7 +33,7 @@ export const EN = {
   "Esta receta aún no está traducida.": "This recipe hasn’t been translated yet.",
   "Receta copiada. Pégala en un mensaje.": "Recipe copied. Paste it into a message.", "No se ha podido compartir. Inténtalo otra vez.": "Couldn’t share it. Please try again.",
   "INGREDIENTES": "INGREDIENTS", "PASOS": "METHOD", "Vídeo original de @{autor}:": "Original video by @{autor}:", "Vídeo original:": "Original video:",
-  "Le falta la foto": "Missing photo", "La foto quizá no muestra el plato": "The photo may not show the dish", "Sin ingredientes": "No ingredients", "Faltan muchas cantidades": "Many quantities missing", "Sin pasos": "No method",
+  "Le falta la foto": "Missing photo", "La foto quizá no muestra el plato": "The photo may not show the dish", "Sin ingredientes": "No ingredients", "El vídeo no da todas las cantidades.": "The video doesn’t give all the quantities.", "Sin pasos": "No method",
   // Corregir
   "No se puede corregir ahora": "Can’t edit it right now", "Corregir receta": "Edit recipe", "Receta corregida": "Recipe updated", "Nombre": "Name", "Raciones": "Servings", "Minutos": "Minutes", "Tipo": "Type",
   "Tipo de cocina": "Cuisine", "Sin indicar": "Not set", "Etiquetas": "Tags", "Las mías, separadas por comas": "My own, separated by commas", "de la abuela, cumpleaños": "grandma’s, birthday",

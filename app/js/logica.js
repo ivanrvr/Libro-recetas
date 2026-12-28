@@ -146,9 +146,11 @@ export function combinar(r, mios = {}, lengua = "es") {
   c.sana = etiquetasNutricion(c.nutricion, c.fit);
   const motivos = r.revisar ?? [];
   c.hayFoto = !!mios.foto || !motivos.includes("sin_foto");
-  c.motivos = motivos.filter(m =>
+  // Que falten cantidades no obliga a revisar: solo se avisa en la receta.
+  c.sinCantidades = motivos.includes("sin_cantidades") && !e.ingredientes;
+  c.motivos = motivos.filter(m => m !== "sin_cantidades" && (
     m === "sin_foto" ? !mios.foto :
-    m === "foto_dudosa" ? !mios.foto && !mios.revisada : !mios.revisada);
+    m === "foto_dudosa" ? !mios.foto && !mios.revisada : !mios.revisada));
   const ing = e.ingredientes ? e.ingredientes.map(i => i.nombre) : (r.ingredientes ?? []).map(i => i.nombre ?? i);
   // Se puede buscar en los dos idiomas, se vea en el que se vea.
   const nombres = [TIPOS[c.tipo_plato], COCINAS[c.cocina], ...(c.etiquetas ?? []), ...c.sana.map(k => NUTRICION[k][0])].filter(Boolean);

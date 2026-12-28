@@ -5,7 +5,7 @@ import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, enOriginal, encuadre, enLibro, fi
 
 export const MOTIVOS = {
   sin_foto: "Le falta la foto", foto_dudosa: "La foto quizá no muestra el plato", sin_ingredientes: "Sin ingredientes",
-  sin_cantidades: "Faltan muchas cantidades", sin_pasos: "Sin pasos",
+  sin_pasos: "Sin pasos",
 };
 const fechaCorta = f => new Date(`${f}T12:00`).toLocaleDateString(region(), { day: "numeric", month: "long", year: "numeric" });
 
@@ -232,6 +232,7 @@ export async function vistaReceta(codigo, repintar) {
           h("button.redondo", { type: "button", "aria-label": tx("Menos raciones"), onclick: () => { raciones = Math.max(1, raciones - 1); pintarIngredientes(); } }, "−"), cuantas,
           h("button.redondo", { type: "button", "aria-label": tx("Más raciones"), onclick: () => { raciones = Math.min(99, raciones + 1); pintarIngredientes(); } }, "+")),
         r.raciones_estimado && h("p.menor", null, tx("El vídeo no dice las raciones; es una estimación.")),
+        r.sinCantidades && h("p.menor", null, tx("El vídeo no da todas las cantidades.")),
         ingredientes),
       h("section", null, h("h2", null, tx("Pasos")),
         "wakeLock" in navigator && h("label.interruptor", null, h("input", { type: "checkbox", checked: !!bloqueo, onchange: async e => {
