@@ -26,7 +26,7 @@ export const EN = {
   "Nutrición por ración": "Nutrition per serving", "Calorías": "Calories", "Proteínas": "Protein", "Grasas": "Fat", "Hidratos": "Carbs", "Fibra": "Fibre",
   "Valores corregidos por ti.": "Values corrected by you.", "Estimación orientativa a partir de los ingredientes.": "A rough estimate based on the ingredients.",
   "Estimación poco fiable: faltan cantidades en el vídeo. No se usa para las etiquetas.": "Unreliable estimate: the video doesn’t give all the quantities. It isn’t used for tags.",
-  "Cocinada una vez": "Cooked once", "Cocinada {n} veces": "Cooked {n} times", "Quitar": "Remove", "Quitar {f}": "Remove {f}", "Ver el vídeo original": "Watch the original video", " de @{autor}": " by @{autor}",
+  "Cocinada una vez": "Cooked once", "Cocinada {n} veces": "Cooked {n} times", "Quitar": "Remove", "Quitar {f}": "Remove {f}", "Ver el vídeo": "Watch the video", "Ver el vídeo original": "Watch the original video", " de @{autor}": " by @{autor}",
   "Cambiar foto": "Change photo", "Foto cambiada": "Photo changed", "No he podido leer esa imagen.": "That image couldn’t be read.", "Usar la del vídeo": "Use the video’s photo", "Foto del vídeo recuperada": "Back to the video’s photo",
   "Corregir": "Edit", "Archivar": "Archive", "Recuperar": "Restore", "De vuelta en el libro": "Back in the book", "Archivada. No se ha borrado nada.": "Archived. Nothing was deleted.",
   "No se puede abrir ahora": "Can’t open it right now", "Esta receta todavía no está guardada en el iPhone.": "This recipe isn’t saved on this iPhone yet.", "Esta receta no está en el libro": "This recipe isn’t in the book",

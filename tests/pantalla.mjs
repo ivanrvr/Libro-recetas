@@ -201,6 +201,13 @@ try {
 
   await ir(p, "#revisar");
   await p.getByRole("link", { name: /Ensalada de garbanzos/ }).click();
+  const video = p.locator(".revision").getByRole("link", { name: "Ver el vídeo" });
+  assert.equal(await video.getAttribute("href"), await p.getByRole("link", { name: "Ver el vídeo original" }).getAttribute("href"));
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(300);
+  await foto(p, "6a-revision");
+  const caja = await p.locator(".revision").boundingBox(), menu = await p.locator("nav").boundingBox();
+  assert.ok(caja.y + caja.height <= menu.y, "Hay que desplazarse para revisar");
   await p.getByRole("button", { name: "Eliminar" }).click();
   await foto(p, "6b-eliminar");
   assert.equal(mios("Codigo_0003"), null);
@@ -233,7 +240,7 @@ try {
   ok("ayuda, progreso y errores");
 
   await p.evaluate(() => navigator.serviceWorker.ready);
-  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v8")).keys()).length > 15), "La app no se guardó");
+  await hasta(() => p.evaluate(async () => (await (await caches.open("libro-v9")).keys()).length > 15), "La app no se guardó");
   await c.setOffline(true);
   await c.unroute("https://api.github.com/**");
   await p.goto(`http://localhost:${PUERTO}/#receta-Codigo_0000`);
