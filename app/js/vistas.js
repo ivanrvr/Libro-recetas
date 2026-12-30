@@ -1,7 +1,7 @@
 import { avisar, h, icono } from "./dom.js";
 import { abrirReceta, cambiar, estado, foto, ponerFoto } from "./datos.js";
 import { idioma, region, tx } from "./idioma.js";
-import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, enOriginal, encuadre, enLibro, filtrar, filtrosDisponibles, hoy, medida, normal, puntuar, sugerir, textoReceta } from "./logica.js";
+import { COCINAS, ETIQUETAS, NUTRICION, TIPOS, arroba, enOriginal, encuadre, enLibro, filtrar, filtrosDisponibles, hoy, medida, normal, puntuar, sugerir, textoReceta } from "./logica.js";
 
 export const MOTIVOS = {
   sin_foto: "Le falta la foto", foto_dudosa: "La foto quizá no muestra el plato", sin_ingredientes: "Sin ingredientes",
@@ -256,7 +256,7 @@ export async function vistaReceta(codigo, repintar) {
       h("ul.historial", null, veces.map(c => h("li", null, fechaCorta(c.fecha),
         h("button.enlace", { type: "button", "aria-label": tx("Quitar {f}", { f: fechaCorta(c.fecha) }), onclick: () => guardar({ quitarCocinado: c.id }) }, tx("Quitar")))))),
     h("footer", null,
-      h("p", null, h("a", { href: r.enlace, target: "_blank", rel: "noopener noreferrer" }, tx("Ver el vídeo original")), r.autor && tx(" de @{autor}", { autor: r.autor })),
+      h("p", null, h("a", { href: r.enlace, target: "_blank", rel: "noopener noreferrer" }, tx("Ver el vídeo original")), r.autor && tx(" de {autor}", { autor: arroba(r.autor) })),
       h("div.acciones", null, entrada,
         h("label.boton.suave", { for: "archivo-foto" }, tx("Cambiar foto")),
         r.mios.foto && h("button.boton.suave", { type: "button", onclick: () => guardar({ cambios: { foto: false } }, tx("Foto del vídeo recuperada")) }, tx("Usar la del vídeo")),

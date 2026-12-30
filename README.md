@@ -1,6 +1,6 @@
 # Libro de recetas
 
-Convierte los vídeos de cocina guardados en Instagram en un libro de recetas personal, con foto, búsqueda y sugerencias. Funciona en el iPhone, sin servidor propio.
+Convierte los vídeos de cocina guardados en Instagram y Facebook en un libro de recetas personal, con foto, búsqueda y sugerencias. Funciona en el iPhone, sin servidor propio.
 
 ```
 Colección «Food» → Muse → entrada/ (repositorio privado) → GitHub Actions → recetas/ y fotos/ → app

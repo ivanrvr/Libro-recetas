@@ -7,7 +7,7 @@ const REPO = "ivanrvr/Libro-recetas-datos";
 const externo = (url, texto) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, texto);
 // Se cargan antes de pulsar: Safari solo deja copiar justo al tocar el botón.
 const textos = {};
-const cargarTextos = () => Promise.all(["formato", "1-prueba", "2-tanda", "3-semanal"].map(async n => {
+const cargarTextos = () => Promise.all(["formato", "1-prueba", "2-tanda", "3-semanal", "4-facebook"].map(async n => {
   const r = await fetch(`muse/${n}.txt`);
   if (r.ok) textos[n] = await r.text();
 })).catch(() => {});
@@ -41,7 +41,8 @@ export function vistaConectar() {
 
 export function vistaAyuda() {
   cargarTextos();
-  const total = estado.procesados.total_coleccion, codigos = Object.values(estado.procesados.codigos ?? {});
+  const { total_coleccion, total_facebook, codigos: vistos = {} } = estado.procesados, codigos = Object.values(vistos);
+  const total = total_coleccion && total_coleccion + Math.max(total_facebook ?? 0, Object.keys(vistos).filter(c => c.startsWith("fb_")).length);
   const recetas = codigos.filter(c => c === "receta").length, descartes = codigos.filter(c => c === "no_receta").length;
   const enCola = Object.keys(estado.arbol).filter(r => /^entrada\/[^/]+$/.test(r) && !r.endsWith(".gitkeep")).length;
   const fallos = h("div"), copia = h("p.menor");
@@ -57,7 +58,7 @@ export function vistaAyuda() {
   pintarCopia();
   const { repo, rama } = estado.conexion;
   const peticion = (n, titulo, detalle) => h("li", null, h("h3", null, titulo), h("p", null, detalle),
-    h("button.boton.suave", { type: "button", onclick: () => copiar(textos[n] && textos[n] + textos.formato) }, tx("Copiar texto")));
+    h("button.boton.suave", { type: "button", onclick: () => copiar(textos[n] && (n === "4-facebook" ? textos[n] : textos[n] + textos.formato)) }, tx("Copiar texto")));
   return h("div", null,
     h("header.cabecera", null, h("h1", null, tx("Cómo funciona")),
       h("p", null, total ? tx("{n} de {total} vídeos revisados", { n: codigos.length, total }) : tx("{n} recetas en el libro", { n: recetas })),
@@ -70,10 +71,11 @@ export function vistaAyuda() {
       fallos,
       h("h2", null, tx("Idioma")), elegirIdioma(),
       h("h2", null, tx("Añadir recetas")),
-      h("p", null, tx("Guarda vídeos en tu colección «Food» de Instagram. Muse los lee y deja las recetas en tu repositorio. Copia el texto que necesites y pégalo en Muse.")),
+      h("p", null, tx("Guarda vídeos en tu colección «Food» de Instagram o en Facebook. Muse los lee y deja las recetas en tu repositorio. Copia el texto que necesites y pégalo en Muse.")),
       h("ol.guia", null,
         peticion("1-prueba", tx("Prueba de 5 vídeos"), tx("Solo la primera vez, para comprobar que las fotos llegan bien.")),
         peticion("2-tanda", tx("Siguiente tanda de 20"), tx("Repítelo hasta completar la colección. Continúa donde se quedó.")),
+        peticion("4-facebook", tx("Facebook: tanda de 20"), tx("Vídeos y reels de cocina que tienes guardados en Facebook.")),
         peticion("3-semanal", tx("Revisión semanal"), tx("Una vez. Muse buscará los vídeos nuevos cada domingo."))),
       h("h2", null, tx("Copia de seguridad")),
       h("p", null, tx("Las recetas están en GitHub, con todo su historial, y no dependen de este iPhone. Descarga una segunda copia cada tres meses. GitHub puede pedirte que inicies sesión.")),

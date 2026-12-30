@@ -96,6 +96,10 @@ test("las etiquetas son las mismas en la app, el procesador y Muse", async () =>
   const lista = Object.values(ETIQUETAS).flat();
   assert.deepEqual([...py.match(/^ETIQUETAS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]), lista);
   assert.ok(muse.includes(lista.join(", ")));
+  // Las reglas de Facebook son una copia de las de Instagram: solo cambian el código, el enlace y el conector.
+  const facebook = await leer("../plantilla-datos/encargos/facebook.md");
+  const distintas = muse.split("\n").filter(l => !facebook.includes(l));
+  assert.equal(distintas.length, 4, distintas.join("\n"));
 });
 
 test("etiquetas de nutrición: límites, datos dudosos y tu decisión", () => {
@@ -200,4 +204,10 @@ test("faltar cantidades no obliga a revisar, pero el resto sí", () => {
   const r = combinar({ ...BILINGUE, revisar: ["sin_cantidades"] });
   assert.deepEqual([r.motivos, r.sinCantidades, enLibro(r)], [[], true, true]);
   assert.deepEqual(combinar({ ...BILINGUE, revisar: ["foto_dudosa", "sin_cantidades", "sin_pasos"] }).motivos, ["foto_dudosa", "sin_pasos"]);
+});
+
+test("Facebook: enlace y nombre de página en el mensaje", () => {
+  const r = { ...BILINGUE, codigo: "fb_1234567890", autor: "Cocina con Ana", enlace: "https://www.facebook.com/reel/1234567890/" };
+  assert.ok(textoReceta(combinar(r)).endsWith("Vídeo original de Cocina con Ana:\nhttps://www.facebook.com/reel/1234567890/"));
+  assert.ok(textoReceta(combinar({ ...r, autor: "ana" })).includes("de @ana:"));
 });

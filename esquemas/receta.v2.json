@@ -28,7 +28,7 @@
         "string",
         "null"
       ],
-      "description": "Usuario de Instagram, sin @"
+      "description": "Autor en Instagram o Facebook, sin @"
     },
     "enlace": {
       "type": "string",

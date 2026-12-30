@@ -11,6 +11,7 @@ from .formato import CODIGO, ESQUEMA, EntradaInvalida, escribir, escribir_bytes,
 from .migraciones import migrar, version
 from .validar import _plato, validar
 
+TOTALES = ("total_coleccion", "total_facebook")  # Instagram y Facebook.
 FOTO_NUEVA = ".foto.json"  # Respuesta a un encargo de encargos/fotos.json.
 SUFIJOS_FOTO = (".foto.txt", ".jpg.b64", ".jpg", ".jpeg", ".png", ".webp")
 
@@ -58,7 +59,7 @@ class _Tanda:
         except ValueError:
             previo = {}
         previo = previo if isinstance(previo, dict) else {}
-        self.total = previo.get("total_coleccion")
+        self.totales = {k: previo[k] for k in TOTALES if previo.get(k) is not None}
         vistos = previo.get("codigos")
         self.codigos = dict(vistos) if isinstance(vistos, dict) else {}
 
@@ -140,7 +141,7 @@ class _Tanda:
 
     def foto(self, ruta, codigo):
         if not CODIGO.match(codigo):
-            raise EntradaInvalida("El nombre de la foto no es un código de Instagram válido.")
+            raise EntradaInvalida("El nombre de la foto no es un código válido.")
         if not (self.base / "recetas" / f"{codigo}.json").exists():
             if self.codigos.get(codigo) == "no_receta":
                 ruta.unlink()
@@ -177,17 +178,17 @@ class _Tanda:
         self.limpiar_error(ruta.name)
 
     def estado(self, ruta):
-        total = _leer_receta(ruta)
-        total = total.get("total_coleccion") if isinstance(total, dict) else None
-        if isinstance(total, int) and not isinstance(total, bool) and total >= 0:
-            self.total = total
+        v = _leer_receta(ruta)
+        for k in TOTALES if isinstance(v, dict) else ():
+            if isinstance(v.get(k), int) and not isinstance(v[k], bool) and v[k] >= 0:
+                self.totales[k] = v[k]
         ruta.unlink()
 
     def guardar_procesados(self):
         for ruta in (self.base / "recetas").glob("*.json"):
             self.codigos[ruta.stem] = "receta"
         escribir(self.base / "procesados.json", {
-            "esquema": 1, "total_coleccion": self.total, "codigos": dict(sorted(self.codigos.items()))})
+            "esquema": 1, "total_coleccion": None, **self.totales, "codigos": dict(sorted(self.codigos.items()))})
 
 
 def procesar(base: Path) -> dict:

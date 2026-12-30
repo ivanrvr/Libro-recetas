@@ -77,7 +77,7 @@ export function textoReceta(r, raciones = r.raciones) {
   const partes = [[r.titulo, datos.join(" · ")].filter(Boolean).join("\n")];
   if (r.ingredientes.length) partes.push([tx("INGREDIENTES"), ...r.ingredientes.map(i => `• ${`${medida(i, f)} ${i.nombre}`.trim()}`)].join("\n"));
   if (r.pasos.length) partes.push([tx("PASOS"), ...r.pasos.map((p, n) => `${n + 1}. ${p}`)].join("\n"));
-  if (r.enlace) partes.push(`${r.autor ? tx("Vídeo original de @{autor}:", { autor: r.autor }) : tx("Vídeo original:")}\n${r.enlace}`);
+  if (r.enlace) partes.push(`${r.autor ? tx("Vídeo original de {autor}:", { autor: arroba(r.autor) }) : tx("Vídeo original:")}\n${r.enlace}`);
   return partes.join("\n\n");
 }
 
@@ -127,6 +127,9 @@ export function enOriginal(r, nuevo) {
     }),
   };
 }
+
+/** Los usuarios llevan @; los nombres de páginas de Facebook, no. */
+export const arroba = autor => /\s/.test(autor) ? autor : `@${autor}`;
 
 /** Une lo que extrajo Muse con tus cambios. Los tuyos mandan. */
 export function combinar(r, mios = {}, lengua = "es") {

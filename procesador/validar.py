@@ -11,6 +11,7 @@ from .formato import COCINAS, CODIGO, ETIQUETAS, NUTRIENTES, RETIRADAS, SINONIMO
 from .migraciones import migrar
 
 VACIOS = {"", "null", "none", "n/a", "no indicado", "no indicada", "no especificado", "desconocido"}
+FACEBOOK = re.compile(r"^https://(?:[\w-]+\.)?facebook\.com/(\S+)$")
 ENLACE = re.compile(r"^https://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)")
 FUENTES = {"descripcion", "audio", "pantalla"}
 
@@ -125,12 +126,32 @@ def _ingrediente(v):
             "nombre": nombre, "fuente": fuente if fuente in FUENTES else None}
 
 
+def enlace_de(codigo, enlace=None):
+    """Enlace limpio al vídeo. Los códigos de Facebook son «fb_» y el número del vídeo."""
+    if not codigo.startswith("fb_"):
+        enlace = enlace or f"https://www.instagram.com/reel/{codigo}/"
+        m = ENLACE.match(enlace)
+        return enlace if m and m[1] == codigo else None
+    numero = codigo[3:]
+    if not re.fullmatch(r"\d{6,25}", numero):
+        return None
+    enlace = enlace or f"https://www.facebook.com/reel/{numero}/"
+    m = FACEBOOK.match(enlace)
+    if not m or not re.search(rf"(?<!\d){numero}(?!\d)", m[1]):
+        return None
+    if re.match(r"reels?/", m[1]):
+        return f"https://www.facebook.com/reel/{numero}/"
+    if m[1].startswith("watch") or "/videos/" in m[1]:
+        return f"https://www.facebook.com/watch/?v={numero}"
+    return f"https://www.facebook.com/{m[1]}"
+
+
 def validar(datos, codigo: str) -> dict:
     """Devuelve la receta en el formato actual o lanza EntradaInvalida."""
     if not isinstance(datos, dict):
         raise EntradaInvalida("El archivo debe contener un único objeto JSON.")
     if not CODIGO.match(codigo):
-        raise EntradaInvalida(f"El nombre del archivo no es un código de Instagram válido: {codigo!r}")
+        raise EntradaInvalida(f"El nombre del archivo no es un código válido: {codigo!r}")
     if datos.get("codigo") != codigo:
         raise EntradaInvalida(f"El campo «codigo» ({datos.get('codigo')!r}) no coincide con el nombre del archivo.")
 
@@ -142,10 +163,9 @@ def validar(datos, codigo: str) -> dict:
     titulo = _texto(r.get("titulo"))
     if not titulo:
         raise EntradaInvalida("Falta el título.")
-    enlace = _texto(r.get("enlace")) or f"https://www.instagram.com/reel/{codigo}/"
-    m = ENLACE.match(enlace)
-    if not m or m[1] != codigo:
-        raise EntradaInvalida(f"El enlace no corresponde a este vídeo: {enlace}")
+    enlace = enlace_de(codigo, _texto(r.get("enlace")))
+    if not enlace:
+        raise EntradaInvalida(f"El enlace no corresponde a este vídeo: {r.get('enlace')}")
 
     est = r.get("estimado") if isinstance(r.get("estimado"), dict) else {}
     dudas = _lista_textos(r.get("dudas"))

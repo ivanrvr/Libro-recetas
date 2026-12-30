@@ -16,7 +16,7 @@ Son archivos JSON y JPG normales: se pueden leer sin esta app.
 | `entrada/CODIGO.foto.json` | Muse | Foto nueva para una receta que ya existe; no cambia nada más |
 | `procesados.json` | Procesador | Vídeos ya vistos: `receta`, `no_receta` o `eliminada` |
 
-`CODIGO` es el identificador del vídeo en su enlace de Instagram.
+`CODIGO` es el identificador del vídeo en su enlace de Instagram. En Facebook es `fb_` seguido del número del vídeo.
 
 ## Reglas
 - El procesador **nunca** modifica `mis-datos/`. La app **solo** escribe en `mis-datos/`.

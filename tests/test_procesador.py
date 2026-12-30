@@ -339,3 +339,23 @@ def test_encargo_de_fotos(tmp_path):
     poner(tmp_path, "entrada/Codigo_0003.foto.json", {"foto": b64(foto()), "foto_plato": plato})
     procesar(tmp_path)
     assert cola() == {"4"} and not list((tmp_path / "entrada/errores").glob("Codigo_0003*"))
+
+
+def test_facebook(tmp_path):
+    n = "1234567890123456"
+    casos = {"": f"reel/{n}/", f"https://m.facebook.com/reel/{n}/?mibextid=abc": f"reel/{n}/",
+             f"https://www.facebook.com/watch/?v={n}&ref=saved": f"watch/?v={n}", f"https://www.facebook.com/ana/videos/titulo/{n}/": f"watch/?v={n}"}
+    for enlace, final in casos.items():
+        poner(tmp_path, f"entrada/fb_{n}.json", receta(f"fb_{n}", enlace=enlace))
+        assert procesar(tmp_path)["errores"] == 0, enlace
+        assert leer(tmp_path, f"recetas/fb_{n}.json")["enlace"] == f"https://www.facebook.com/{final}"
+    malos = [f"https://www.facebook.com/reel/{n}9/", "https://www.facebook.com/share/r/AbC123/", f"https://facebook.com.malo.es/reel/{n}/", f"https://www.instagram.com/reel/{n}/"]
+    for enlace in malos:
+        poner(tmp_path, f"entrada/fb_{n}.json", receta(f"fb_{n}", enlace=enlace))
+        assert procesar(tmp_path)["errores"] == 1, enlace
+    poner(tmp_path, "entrada/estado.json", {"total_coleccion": 938})
+    procesar(tmp_path)
+    poner(tmp_path, "entrada/estado.json", {"total_facebook": 40})
+    procesar(tmp_path)
+    p = leer(tmp_path, "procesados.json")
+    assert (p["total_coleccion"], p["total_facebook"], p["codigos"]) == (938, 40, {f"fb_{n}": "receta"})

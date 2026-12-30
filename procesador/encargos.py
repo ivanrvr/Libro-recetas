@@ -1,5 +1,6 @@
 """Mantiene encargos/fotos.json: las recetas a las que Muse debe buscar una foto donde se vea el plato."""
 from .formato import escribir, leer
+from .validar import enlace_de
 
 
 def _json(ruta):
@@ -26,5 +27,5 @@ def actualizar(base, sin_plato):
     pendientes.sort(key=lambda r: "sin_pasos" in r["revisar"])  # Primero, las recetas completas.
     escribir(ruta, {
         "por_tanda": previo.get("por_tanda") or 5,
-        "pendientes": [{"codigo": r["codigo"], "titulo": r["titulo"], "enlace": f"https://www.instagram.com/reel/{r['codigo']}/"} for r in pendientes],
+        "pendientes": [{"codigo": r["codigo"], "titulo": r["titulo"], "enlace": enlace_de(r["codigo"])} for r in pendientes],
         "sin_plato": descartes})
