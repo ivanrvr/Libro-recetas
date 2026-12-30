@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 env:
   # Versión del procesador. Se cambia a mano, después de leer las novedades.
-  VERSION: 8c86933739250acc27bae7060e5f900a584ffae2
+  VERSION: 12736c7f09909ed9465a2dc60df9637e60b4dc9b
 jobs:
   procesar:
     runs-on: ubuntu-latest
